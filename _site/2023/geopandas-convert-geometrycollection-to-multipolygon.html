@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+
+<html lang="en">
+  <head>
+        <title>Parallels - GeoPandas: Convert GeometryCollection to MultiPolygon</title>
+      <meta charset="utf-8"/>
+      <meta content="Pelican" name="generator"/>
+      <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+        <meta content="Mostly maps." name="description">
+        <link href="https://www.parallels.lat/custom-theme/css/simple.css" rel="stylesheet" type="text/css"/>
+        <link href="https://www.parallels.lat/feeds/all.atom.xml" rel="alternate" title="Parallels Full Atom Feed" type="application/atom+xml"/>
+        <link href="https://www.parallels.lat/feeds/2023.atom.xml" rel="alternate" title="Parallels Categories Atom Feed" type="application/atom+xml"/>
+
+
+
+
+    <meta content="geopandas" name="tags"/>
+    <meta content="python" name="tags"/>
+    <meta content="geometry" name="tags"/>
+
+  </meta></head>
+
+  <body>
+    <main>
+      <header>
+          <nav>
+            <a href="https://www.parallels.lat/">Home</a>
+            <a href="/feeds/all.atom.xml">RSS</a>
+        
+      </nav>
+        <div>
+  <article>
+    <header>
+      <h2>
+        <a href="https://www.parallels.lat/2023/geopandas-convert-geometrycollection-to-multipolygon.html" rel="bookmark" title="Permalink to GeoPandas: Convert GeometryCollection to MultiPolygon">GeoPandas: Convert GeometryCollection to MultiPolygon</a></h2>
+      
+            <p>Published: <time datetime="2023-08-01T00:00:00+01:00">
+        01 August 2023
+      </time></p>
+    </header>
+    <p>I’ve been using food security data from the the <a href="https://www.ipcinfo.org/">Integrated Phase Classificaiton <span class="caps">API</span></a>. As it’s a work in progress, there are some quirks for how data is returned for different countries. When accessing the Niger data, I noticed my standard script failed as the geometries are returned as a GeometryCollection rather than as simple MultiPolygon. </p>
+<p>After much searching and testing out different approaches for converting the geometry, the answer turned out to be surprisingly simple - you can use <code>explode()</code> on the GeometryCollection to return it’s constituent parts. In this case, as each collection only held a single MultiPolygon, the returned values could be directly used as the new feature geometry. </p>
+<p><code>df.geometry = df.geometry.explode()[0:].values</code></p>
+<p>The page that was most helpful in figuring this out was <a href="https://github.com/geopandas/geopandas/issues/1665">this bug report</a> on the GeoPandas GitHub.</p>
+    <section>
+
+      <p>
+          Category: <a href="https://www.parallels.lat/category/2023.html">2023</a>
+      </p>
+        <p>
+          Tags:
+            <a href="https://www.parallels.lat/tag/geopandas.html">geopandas</a>
+            <a href="https://www.parallels.lat/tag/python.html">python</a>
+            <a href="https://www.parallels.lat/tag/geometry.html">geometry</a>
+        </p>
+    </section>
+  </article>
+        </div>
+      </header></main>
+      <footer>
+
+      </footer>
+  </body>
+</html>

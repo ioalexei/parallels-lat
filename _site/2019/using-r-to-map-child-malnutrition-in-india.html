@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+
+<html lang="en">
+  <head>
+        <title>Parallels - Using R to map child malnutrition in India</title>
+      <meta charset="utf-8"/>
+      <meta content="Pelican" name="generator"/>
+      <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+        <meta content="Mostly maps." name="description">
+        <link href="https://www.parallels.lat/custom-theme/css/simple.css" rel="stylesheet" type="text/css"/>
+        <link href="https://www.parallels.lat/feeds/all.atom.xml" rel="alternate" title="Parallels Full Atom Feed" type="application/atom+xml"/>
+        <link href="https://www.parallels.lat/feeds/2019.atom.xml" rel="alternate" title="Parallels Categories Atom Feed" type="application/atom+xml"/>
+
+
+
+
+    <meta content="R" name="tags"/>
+    <meta content="india" name="tags"/>
+    <meta content="malnutrition" name="tags"/>
+
+  </meta></head>
+
+  <body>
+    <main>
+      <header>
+          <nav>
+            <a href="https://www.parallels.lat/">Home</a>
+            <a href="/feeds/all.atom.xml">RSS</a>
+        
+      </nav>
+        <div>
+  <article>
+    <header>
+      <h2>
+        <a href="https://www.parallels.lat/2019/using-r-to-map-child-malnutrition-in-india.html" rel="bookmark" title="Permalink to Using R to map child malnutrition in India">Using R to map child malnutrition in India</a></h2>
+      
+            <p>Published: <time datetime="2019-07-16T00:00:00+01:00">
+        16 July 2019
+      </time></p>
+    </header>
+    <p>In the previous post, I discussed a method for extracting district-level child malnutrition data from Indian government PDFs. This post will look at mapping that data. </p>
+<h2>Data sources</h2>
+<p>As well as the extracted health survey data, I need a source of spatial data that has Indian district boundaries. My go to source for this would ordinarily be the Database of <a href="https://gadm.org/">Global Administrative Areas (<span class="caps">GADM</span>)</a>. While <span class="caps">GADM</span> does have district-level boundaries for India, the <span class="caps">ID</span> codes used as attributes are different to the census <span class="caps">ID</span> codes used in the file names for the survey data. The Natural Earth dataset has the same problem. Luckily, <a href="http://datameet.org">Datameet</a> has created an open dataset that solves this problem - it provides district boundaries with a census code attribute that I can match to the file names: </p>
+<p><a href="https://github.com/datameet/maps/tree/master/Districts/Census_2011">Datameet / Maps / Districts / Census_2011</a></p>
+<p>Note that the census boundary data is for 2011 while the health survey data is from 2015—16, so it’s possible there have been changes to boundaries in between. </p>
+<h2>Libraries</h2>
+<p>First we’ll load the libraries: <code>sf</code> to deal with spatial objects, <code>tidyverse</code> to subset data and <code>tmap</code> for mapping. I’ve tried out <code>plot</code> and <code>ggplot2</code> for mapping but find <code>tmap</code> to be more intuitive. <sup id="fnref:1"><a class="footnote-ref" href="#fn:1">1</a></sup></p>
+<div class="highlight"><pre><span></span><code><span class="nf">library</span><span class="p">(</span><span class="n">sf</span><span class="p">)</span>
+<span class="nf">library</span><span class="p">(</span><span class="n">tidyverse</span><span class="p">)</span>
+<span class="nf">library</span><span class="p">(</span><span class="n">tmap</span><span class="p">)</span><span class="w"> </span>
+</code></pre></div>
+
+<h2>Joining data</h2>
+<p>First, I read in the district boundaries. Then I generate a list of the files to pull data from - note that here I’ve limited this to a single state, West Bengal, by only using that state’s directory (<code>"data/WB"</code>). </p>
+<div class="highlight"><pre><span></span><code><span class="n">sf</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">st_read</span><span class="p">(</span><span class="s">"geodata/Census_2011/2011_Dist.shp"</span><span class="p">)</span>
+
+<span class="n">files</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">list</span><span class="p">()</span><span class="w"> </span>
+<span class="n">files</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">list.files</span><span class="p">(</span><span class="s">"data/WB"</span><span class="p">,</span><span class="w"> </span><span class="n">pattern</span><span class="o">=</span><span class="s">".csv"</span><span class="p">,</span><span class="w"> </span><span class="n">recursive</span><span class="o">=</span><span class="kc">TRUE</span><span class="p">,</span><span class="w"> </span><span class="n">full.names</span><span class="o">=</span><span class="kc">TRUE</span><span class="p">)</span>
+</code></pre></div>
+
+<p>After creating an empty <code>data.frame</code> to hold the extracted data, I set a loop to: 
+  * Extract the district census <span class="caps">ID</span> from the file name
+  * Read the <span class="caps">CSV</span> file
+  * Pull out the measurements for each variable
+  * Add those columns to the data frame</p>
+<p>The last two steps could be combined into one, but I find that keeping them separate makes the steps easier to follow.  </p>
+<p>When the loop is finished, I rename the columns to match the variables.</p>
+<div class="highlight"><pre><span></span><code><span class="n">df</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">data.frame</span><span class="p">()</span>
+
+<span class="kr">for</span><span class="w"> </span><span class="p">(</span><span class="n">f</span><span class="w"> </span><span class="kr">in</span><span class="w"> </span><span class="n">files</span><span class="p">){</span>
+<span class="w">  </span><span class="n">df</span><span class="p">[</span><span class="n">f</span><span class="p">,</span><span class="m">1</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">as.numeric</span><span class="p">(</span><span class="nf">str_split_fixed</span><span class="p">(</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="s">"_"</span><span class="p">,</span><span class="w"> </span><span class="m">4</span><span class="p">)[</span><span class="m">3</span><span class="p">])</span>
+<span class="w">  </span><span class="n">x</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">read.csv</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
+<span class="w">  </span><span class="n">u5stunted</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="m">1</span><span class="p">,</span><span class="nf">length</span><span class="p">(</span><span class="nf">colnames</span><span class="p">(</span><span class="n">x</span><span class="p">))]</span><span class="w"> </span><span class="c1"># accounts for some files having 3 columns, some 4</span>
+<span class="w">  </span><span class="n">u5wasted</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="m">2</span><span class="p">,</span><span class="nf">length</span><span class="p">(</span><span class="nf">colnames</span><span class="p">(</span><span class="n">x</span><span class="p">))]</span>
+<span class="w">  </span><span class="n">u5sevwasted</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="m">3</span><span class="p">,</span><span class="nf">length</span><span class="p">(</span><span class="nf">colnames</span><span class="p">(</span><span class="n">x</span><span class="p">))]</span>
+<span class="w">  </span><span class="n">u5underweight</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="m">4</span><span class="p">,</span><span class="nf">length</span><span class="p">(</span><span class="nf">colnames</span><span class="p">(</span><span class="n">x</span><span class="p">))]</span>
+
+<span class="w">  </span><span class="n">df</span><span class="p">[</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="m">2</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">u5stunted</span>
+<span class="w">  </span><span class="n">df</span><span class="p">[</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="m">3</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">u5wasted</span>
+<span class="w">  </span><span class="n">df</span><span class="p">[</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="m">4</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">u5sevwasted</span>
+<span class="w">  </span><span class="n">df</span><span class="p">[</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="m">5</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">u5underweight</span>
+<span class="p">}</span>
+
+<span class="nf">colnames</span><span class="p">(</span><span class="n">df</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">c</span><span class="p">(</span><span class="s">"censuscode"</span><span class="p">,</span><span class="w"> </span><span class="s">"u5stunted"</span><span class="p">,</span><span class="w"> </span><span class="s">"u5wasted"</span><span class="p">,</span><span class="w"> </span><span class="s">"u5sevwasted"</span><span class="p">,</span><span class="w"> </span><span class="s">"u5underweight"</span><span class="p">)</span>
+</code></pre></div>
+
+<p>Now that we have extracted the data and census codes, we can join the data frame to the spatial data on the census code attribute. The joining column needs to be of the same format, which is why in the chunk above the census code is transformed with <code>as.numeric</code>. Using <code>right_join</code> gives us just the West Bengal districts rather than all Indian districts. </p>
+<div class="highlight"><pre><span></span><code><span class="n">wb_maln</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">right_join</span><span class="p">(</span><span class="n">sf</span><span class="p">,</span><span class="w"> </span><span class="n">df</span><span class="p">)</span>
+</code></pre></div>
+
+<h2>Mapping</h2>
+<p>Then it’s straightforward to map the data with <code>tmap</code>. </p>
+<div class="highlight"><pre><span></span><code><span class="nf">tm_shape</span><span class="p">(</span><span class="n">wb_stunt</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span>
+<span class="w">  </span><span class="nf">tm_polygons</span><span class="p">(</span><span class="n">col</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"u5sevwasted"</span><span class="p">,</span><span class="w"> </span><span class="n">title</span><span class="o">=</span><span class="s">"Severely wasted children %"</span><span class="p">,</span><span class="w"> </span><span class="n">palette</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Greens"</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span>
+<span class="w">  </span><span class="nf">tm_layout</span><span class="p">(</span><span class="n">title</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"West Bengal"</span><span class="p">)</span>
+</code></pre></div>
+
+<p><img alt="wb_sevwasted.png" src="https://www.parallels.lat/2019/c8803850.png"/></p>
+<p><code>tmap_arrange</code> also makes it fairly easy to plot multiple maps, so I can show the distribution of each of the vairables in a single image. <a href="https://www.datanovia.com/en/blog/top-r-color-palettes-to-know-for-great-data-visualization/">This page</a> has a handy reference to the naming of colour schemes. </p>
+<div class="highlight"><pre><span></span><code><span class="n">u5sw</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">tm_shape</span><span class="p">(</span><span class="n">wb_stunt</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span>
+<span class="w">  </span><span class="nf">tm_polygons</span><span class="p">(</span><span class="n">col</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"u5sevwasted"</span><span class="p">,</span><span class="w"> </span><span class="n">title</span><span class="o">=</span><span class="s">"Severely wasted children %"</span><span class="p">,</span><span class="w"> </span><span class="n">palette</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Blues"</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span>
+<span class="w">  </span><span class="nf">tm_layout</span><span class="p">(</span><span class="n">title</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"West Bengal"</span><span class="p">)</span>
+
+<span class="n">u5w</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">tm_shape</span><span class="p">(</span><span class="n">wb_stunt</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span>
+<span class="w">  </span><span class="nf">tm_polygons</span><span class="p">(</span><span class="n">col</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"u5wasted"</span><span class="p">,</span><span class="w"> </span><span class="n">title</span><span class="o">=</span><span class="s">"Wasted children %"</span><span class="p">,</span><span class="w"> </span><span class="n">palette</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Greens"</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span>
+<span class="w">  </span><span class="nf">tm_layout</span><span class="p">(</span><span class="n">title</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"West Bengal"</span><span class="p">)</span>
+
+<span class="n">u5s</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">tm_shape</span><span class="p">(</span><span class="n">wb_stunt</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span>
+<span class="w">  </span><span class="nf">tm_polygons</span><span class="p">(</span><span class="n">col</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"u5stunted"</span><span class="p">,</span><span class="w"> </span><span class="n">title</span><span class="o">=</span><span class="s">"Stunted children %"</span><span class="p">,</span><span class="w"> </span><span class="n">palette</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Oranges"</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span>
+<span class="w">  </span><span class="nf">tm_layout</span><span class="p">(</span><span class="n">title</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"West Bengal"</span><span class="p">)</span>
+
+<span class="n">u5u</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">tm_shape</span><span class="p">(</span><span class="n">wb_stunt</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span>
+<span class="w">  </span><span class="nf">tm_polygons</span><span class="p">(</span><span class="n">col</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"u5underweight"</span><span class="p">,</span><span class="w"> </span><span class="n">title</span><span class="o">=</span><span class="s">"Underweight children %"</span><span class="p">,</span><span class="w"> </span><span class="n">palette</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"BuPu"</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span>
+<span class="w">  </span><span class="nf">tm_layout</span><span class="p">(</span><span class="n">title</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"West Bengal"</span><span class="p">)</span>
+
+<span class="nf">tmap_arrange</span><span class="p">(</span><span class="n">u5u</span><span class="p">,</span><span class="w"> </span><span class="n">u5s</span><span class="p">,</span><span class="w"> </span><span class="n">u5w</span><span class="p">,</span><span class="w"> </span><span class="n">u5sw</span><span class="p">)</span>
+</code></pre></div>
+
+<p><img alt="wb_maln.png" src="https://www.parallels.lat/2019/01286c57.png"/></p>
+<h2>Full script</h2>
+<div class="highlight"><pre><span></span><code><span class="nf">library</span><span class="p">(</span><span class="n">sf</span><span class="p">)</span>
+<span class="nf">library</span><span class="p">(</span><span class="n">tidyverse</span><span class="p">)</span>
+<span class="nf">library</span><span class="p">(</span><span class="n">tmap</span><span class="p">)</span><span class="w"> </span>
+
+<span class="n">sf</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">st_read</span><span class="p">(</span><span class="s">"geodata/Census_2011/2011_Dist.shp"</span><span class="p">)</span>
+
+<span class="n">files</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">list</span><span class="p">()</span><span class="w"> </span>
+<span class="n">files</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">list.files</span><span class="p">(</span><span class="s">"data/WB"</span><span class="p">,</span><span class="w"> </span><span class="n">pattern</span><span class="o">=</span><span class="s">".csv"</span><span class="p">,</span><span class="w"> </span><span class="n">recursive</span><span class="o">=</span><span class="kc">TRUE</span><span class="p">,</span><span class="w"> </span><span class="n">full.names</span><span class="o">=</span><span class="kc">TRUE</span><span class="p">)</span>
+<span class="n">df</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">data.frame</span><span class="p">()</span>
+
+<span class="kr">for</span><span class="w"> </span><span class="p">(</span><span class="n">f</span><span class="w"> </span><span class="kr">in</span><span class="w"> </span><span class="n">files</span><span class="p">){</span>
+<span class="w">  </span><span class="n">df</span><span class="p">[</span><span class="n">f</span><span class="p">,</span><span class="m">1</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">as.numeric</span><span class="p">(</span><span class="nf">str_split_fixed</span><span class="p">(</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="s">"_"</span><span class="p">,</span><span class="w"> </span><span class="m">4</span><span class="p">)[</span><span class="m">3</span><span class="p">])</span>
+<span class="w">  </span><span class="n">x</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">read.csv</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
+<span class="w">  </span><span class="n">u5stunted</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="m">1</span><span class="p">,</span><span class="nf">length</span><span class="p">(</span><span class="nf">colnames</span><span class="p">(</span><span class="n">x</span><span class="p">))]</span><span class="w"> </span><span class="c1"># accounts for some files having 3 columns, some 4</span>
+<span class="w">  </span><span class="n">u5wasted</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="m">2</span><span class="p">,</span><span class="nf">length</span><span class="p">(</span><span class="nf">colnames</span><span class="p">(</span><span class="n">x</span><span class="p">))]</span>
+<span class="w">  </span><span class="n">u5sevwasted</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="m">3</span><span class="p">,</span><span class="nf">length</span><span class="p">(</span><span class="nf">colnames</span><span class="p">(</span><span class="n">x</span><span class="p">))]</span>
+<span class="w">  </span><span class="n">u5underweight</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="m">4</span><span class="p">,</span><span class="nf">length</span><span class="p">(</span><span class="nf">colnames</span><span class="p">(</span><span class="n">x</span><span class="p">))]</span>
+
+<span class="w">  </span><span class="n">df</span><span class="p">[</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="m">2</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">u5stunted</span>
+<span class="w">  </span><span class="n">df</span><span class="p">[</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="m">3</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">u5wasted</span>
+<span class="w">  </span><span class="n">df</span><span class="p">[</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="m">4</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">u5sevwasted</span>
+<span class="w">  </span><span class="n">df</span><span class="p">[</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="m">5</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">u5underweight</span>
+
+<span class="p">}</span>
+
+<span class="nf">colnames</span><span class="p">(</span><span class="n">df</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">c</span><span class="p">(</span><span class="s">"censuscode"</span><span class="p">,</span><span class="w"> </span><span class="s">"u5stunted"</span><span class="p">,</span><span class="w"> </span><span class="s">"u5wasted"</span><span class="p">,</span><span class="w"> </span><span class="s">"u5sevwasted"</span><span class="p">,</span><span class="w"> </span><span class="s">"u5underweight"</span><span class="p">)</span>
+
+<span class="n">wb_maln</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">right_join</span><span class="p">(</span><span class="n">sf</span><span class="p">,</span><span class="w"> </span><span class="n">df</span><span class="p">)</span>
+
+<span class="nf">tm_shape</span><span class="p">(</span><span class="n">wb_stunt</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span>
+<span class="w">  </span><span class="nf">tm_polygons</span><span class="p">(</span><span class="n">col</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"u5sevwasted"</span><span class="p">,</span><span class="w"> </span><span class="n">palette</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Greens"</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span>
+<span class="w">  </span><span class="nf">tm_layout</span><span class="p">(</span><span class="n">title</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"West Bengal"</span><span class="p">)</span>
+
+<span class="n">u5sw</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">tm_shape</span><span class="p">(</span><span class="n">wb_stunt</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span>
+<span class="w">  </span><span class="nf">tm_polygons</span><span class="p">(</span><span class="n">col</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"u5sevwasted"</span><span class="p">,</span><span class="w"> </span><span class="n">title</span><span class="o">=</span><span class="s">"Severely wasted children %"</span><span class="p">,</span><span class="w"> </span><span class="n">palette</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Blues"</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span>
+<span class="w">  </span><span class="nf">tm_layout</span><span class="p">(</span><span class="n">title</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"West Bengal"</span><span class="p">)</span>
+
+<span class="n">u5w</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">tm_shape</span><span class="p">(</span><span class="n">wb_stunt</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span>
+<span class="w">  </span><span class="nf">tm_polygons</span><span class="p">(</span><span class="n">col</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"u5wasted"</span><span class="p">,</span><span class="w"> </span><span class="n">title</span><span class="o">=</span><span class="s">"Wasted children %"</span><span class="p">,</span><span class="w"> </span><span class="n">palette</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Greens"</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span>
+<span class="w">  </span><span class="nf">tm_layout</span><span class="p">(</span><span class="n">title</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"West Bengal"</span><span class="p">)</span>
+
+<span class="n">u5s</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">tm_shape</span><span class="p">(</span><span class="n">wb_stunt</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span>
+<span class="w">  </span><span class="nf">tm_polygons</span><span class="p">(</span><span class="n">col</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"u5stunted"</span><span class="p">,</span><span class="w"> </span><span class="n">title</span><span class="o">=</span><span class="s">"Stunted children %"</span><span class="p">,</span><span class="w"> </span><span class="n">palette</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Oranges"</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span>
+<span class="w">  </span><span class="nf">tm_layout</span><span class="p">(</span><span class="n">title</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"West Bengal"</span><span class="p">)</span>
+
+<span class="n">u5u</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">tm_shape</span><span class="p">(</span><span class="n">wb_stunt</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span>
+<span class="w">  </span><span class="nf">tm_polygons</span><span class="p">(</span><span class="n">col</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"u5underweight"</span><span class="p">,</span><span class="w"> </span><span class="n">title</span><span class="o">=</span><span class="s">"Underweight children %"</span><span class="p">,</span><span class="w"> </span><span class="n">palette</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"BuPu"</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span>
+<span class="w">  </span><span class="nf">tm_layout</span><span class="p">(</span><span class="n">title</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"West Bengal"</span><span class="p">)</span>
+
+<span class="nf">tmap_arrange</span><span class="p">(</span><span class="n">u5u</span><span class="p">,</span><span class="w"> </span><span class="n">u5s</span><span class="p">,</span><span class="w"> </span><span class="n">u5w</span><span class="p">,</span><span class="w"> </span><span class="n">u5sw</span><span class="p">)</span>
+</code></pre></div>
+
+<h2>Footnotes</h2>
+<div class="footnote">
+<hr/>
+<ol>
+<li id="fn:1">
+<p><a href="https://cran.r-project.org/web/packages/tmap/vignettes/tmap-getstarted.html#options-and-styles">tmap: Getting started</a> // <a href="https://geocompr.robinlovelace.net/adv-map.html#static-maps">Geocomputation with R: Making Maps with R</a> <a class="footnote-backref" href="#fnref:1" title="Jump back to footnote 1 in the text">↩</a></p>
+</li>
+</ol>
+</div>
+    <section>
+
+      <p>
+          Category: <a href="https://www.parallels.lat/category/2019.html">2019</a>
+      </p>
+        <p>
+          Tags:
+            <a href="https://www.parallels.lat/tag/r.html">R</a>
+            <a href="https://www.parallels.lat/tag/india.html">india</a>
+            <a href="https://www.parallels.lat/tag/malnutrition.html">malnutrition</a>
+        </p>
+    </section>
+  </article>
+        </div>
+      </header></main>
+      <footer>
+
+      </footer>
+  </body>
+</html>

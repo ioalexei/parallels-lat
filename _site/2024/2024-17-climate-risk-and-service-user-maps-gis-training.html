@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+
+<html lang="en">
+  <head>
+        <title>Parallels - 2024 ▸ 17 ▸Climate risk and service user maps, GIS training</title>
+      <meta charset="utf-8"/>
+      <meta content="Pelican" name="generator"/>
+      <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+        <meta content="Mostly maps." name="description">
+        <link href="https://www.parallels.lat/custom-theme/css/simple.css" rel="stylesheet" type="text/css"/>
+        <link href="https://www.parallels.lat/feeds/all.atom.xml" rel="alternate" title="Parallels Full Atom Feed" type="application/atom+xml"/>
+        <link href="https://www.parallels.lat/feeds/2024.atom.xml" rel="alternate" title="Parallels Categories Atom Feed" type="application/atom+xml"/>
+
+
+
+
+    <meta content="weeknotes" name="tags"/>
+
+  </meta></head>
+
+  <body>
+    <main>
+      <header>
+          <nav>
+            <a href="https://www.parallels.lat/">Home</a>
+            <a href="/feeds/all.atom.xml">RSS</a>
+        
+      </nav>
+        <div>
+  <article>
+    <header>
+      <h2>
+        <a href="https://www.parallels.lat/2024/2024-17-climate-risk-and-service-user-maps-gis-training.html" rel="bookmark" title="Permalink to 2024 ▸ 17 ▸Climate risk and service user maps, GIS training">2024 ▸ 17 ▸Climate risk and service user maps, <span class="caps">GIS</span> training</a></h2>
+      
+            <p>Published: <time datetime="2024-05-09T00:00:00+01:00">
+        09 May 2024
+      </time></p>
+    </header>
+    <h1><span class="caps">UK</span> Climate risk maps</h1>
+<p>Our team received a request to make some maps based on data from the <a href="https://uk-cri.org/"><span class="caps">UK</span> Climate Risk Indicators</a> website, to be used in an upcoming report. It took me a long time to figure out how to download the right data — I didn’t find the website very intuitive — but once I had that sorted, I made a series of maps comparing various weather-related risks in different climate change scenarios.</p>
+<p><img alt="Screenshot of UK Climate Risk Indicators webmap tool" src="https://www.parallels.lat/2024/435ec90e.png"/></p>
+<p><em>Screenshot of <span class="caps">UK</span> Climate Risk Indicators webmap tool</em></p>
+<p>I chose not to keep <span class="caps">UKCRI</span>’s magma palette, since a simple single-hue palette seemed to communicate the trends more effectively in this case. I also reduced the number of classes shown in each map to around five (a rule of thumb is that it’s hard to see differences if more than seven classes are used), and standardised the scales across each pair of maps to make them easily comparable. The <span class="caps">UKCRI</span> maps generate the classes/legend dynamically for each dataset, so comparing them using the tool is hard to do unless you’re paying close attention (the same colours refer to different values on each map).</p>
+<h1>Mapping service users by postcode area</h1>
+<p>I worked on another request that came in to repeat some analysis I helped with in 2023 to summarise where one of our services has been working with people in Wales. The source data was a list of service users by postcode <a href="https://ideal-postcodes.co.uk/guides/uk-postcode-format">outcode</a> (the first part of a <span class="caps">UK</span> postcode, before the space), which they wanted mapping to health board boundaries.</p>
+<p><img alt="Screenshot of Welsh health board boundaries" src="https://www.parallels.lat/2024/fdd1cbdb.png"/></p>
+<p><em>Screenshot of Welsh health board boundaries; service user data not shown.</em></p>
+<p>To prepare the data, I went through these steps:</p>
+<ul>
+<li>In Excel, create a pivot table to show the count of users in each outcode area, export to <span class="caps">CSV</span></li>
+<li>Using Python and Pandas, load the latest <a href="https://geoportal.statistics.gov.uk/search?q=PRD_ONSPD+FEB_2024&amp;sort=Date+Created%7Ccreated%7Cdesc"><span class="caps">ONS</span> Postcode Directory</a> and add a new column for just the outcode and save as a new file</li>
+<li>Load the <span class="caps">CSV</span> into <span class="caps">QGIS</span> and run <a href="https://docs.qgis.org/3.34/en/docs/user_manual/processing_algs/qgis/vectoranalysis.html#mean-coordinate-s"><em>mean coordinates</em></a> grouped by outcode area — this gives the geographic centre of all the postcodes with the same outcode</li>
+<li>Join this layer to the pivot table and set the symbol size to reflect the number of users</li>
+</ul>
+<p>As an extra step, I ran a spatial join between the user locations and the Welsh health board boundaries — this step wasn’t needed to visualise the data, but meant I could add a summary table to the final product showing the number (sum) of users in each health board area.</p>
+<h1><span class="caps">GIS</span> training</h1>
+<p>We ran a three-part introduction to <span class="caps">QGIS</span> training to test the <span class="caps">IFRC</span> <span class="caps">GIS</span> training platform that’s been in development since 2023. We had a group of 11 trainees from four countries with experience levels ranging from complete beginner to intermediate. The training was run over three half days and covered an introduction to <span class="caps">GIS</span> and <span class="caps">QGIS</span>, working with spatial data, creating map layouts and basic spatial data operations.</p>
+<p>The training went well and trainees said they were happy with the course, but we still learnt a lot about how we could improve the training structure and materials. The most obvious finding was that we need to rethink how much material it’s possible to cover in three half days — it was a bit of a squeeze to fit in everything we wanted. We’ll have a debrief next week to figure out how to finalise the materials.</p>
+    <section>
+
+      <p>
+          Category: <a href="https://www.parallels.lat/category/2024.html">2024</a>
+      </p>
+        <p>
+          Tags:
+            <a href="https://www.parallels.lat/tag/weeknotes.html">weeknotes</a>
+        </p>
+    </section>
+  </article>
+        </div>
+      </header></main>
+      <footer>
+
+      </footer>
+  </body>
+</html>

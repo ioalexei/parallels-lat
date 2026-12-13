@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+
+<html lang="en">
+  <head>
+        <title>Parallels - 2024 ▸ 08 ▸ Weeknote</title>
+      <meta charset="utf-8"/>
+      <meta content="Pelican" name="generator"/>
+      <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+        <meta content="Mostly maps." name="description">
+        <link href="https://www.parallels.lat/custom-theme/css/simple.css" rel="stylesheet" type="text/css"/>
+        <link href="https://www.parallels.lat/feeds/all.atom.xml" rel="alternate" title="Parallels Full Atom Feed" type="application/atom+xml"/>
+        <link href="https://www.parallels.lat/feeds/2024.atom.xml" rel="alternate" title="Parallels Categories Atom Feed" type="application/atom+xml"/>
+
+
+
+
+    <meta content="weeknotes" name="tags"/>
+
+  </meta></head>
+
+  <body>
+    <main>
+      <header>
+          <nav>
+            <a href="https://www.parallels.lat/">Home</a>
+            <a href="/feeds/all.atom.xml">RSS</a>
+        
+      </nav>
+        <div>
+  <article>
+    <header>
+      <h2>
+        <a href="https://www.parallels.lat/2024/2024-08-weeknote.html" rel="bookmark" title="Permalink to 2024 ▸ 08 ▸ Weeknote">2024 ▸ 08 ▸ Weeknote</a></h2>
+      
+            <p>Published: <time datetime="2024-02-27T00:00:00+00:00">
+        27 February 2024
+      </time></p>
+    </header>
+    <p>This week I had calls with various communities of practice I’m a member of — on Python, Information Management, geospatial and data science. That’s a lot of CoP calls for one week! For the Python and geospatial ones, I facilitate the calls, for the others I just attend.</p>
+<h1>Python User Group</h1>
+<p>I’ve been gathering together other people from <span class="caps">BRC</span> who use Python for a monthly call where we hear from someone on how they’ve been using Python in their work. It’s been a good way to meet people in other teams using the same tools for different purposes (other people’s use of Python is more statistics and data science-oriented, whereas mine is more data engineering).</p>
+<p>This week, we heard from a colleague in the <a href="https://medium.com/insight-and-improvement-at-british-red-cross">Insight team</a> who shared a project to map out loneliness trends (available on <a href="https://github.com/humaniverse/loneliness">GitHub</a>). The project implemented an <a href="https://www.ons.gov.uk/peoplepopulationandcommunity/wellbeing/methodologies/measuringlonelinessguidanceforuseofthenationalindicatorsonsurveys"><span class="caps">ONS</span> method</a> for generating a proxy measure for loneliness by looking at <span class="caps">GP</span> prescriptions associated with loneliness, and the Python code was then published in an R repo to be consistent with the team’s other products.</p>
+<p>There were interesting tangents on combining R and Python, the benefits of virtual environments and packaging/publishing workso it’s more accessible outside of the team that made it.</p>
+<h1><span class="caps">RC</span> Geo call</h1>
+<p>On our twice-monthly Red Cross/Red Crescent geospatial community of practice — <a href="https://medium.com/digital-and-innovation-at-british-red-cross/red-cross-geo-calls-2023-summary-b5af16caae15"><span class="caps">RC</span> Geo</a> — we heard an update from the <span class="caps">IFRC</span>’s <a href="https://go.ifrc.org/about"><span class="caps">GO</span> platform</a> team about the geospatial side of the project. The priorities for the first part of 2024 are implementing a system to manage data on where <span class="caps">RC</span> National Societies have infrastructure (mostly different types of buildings, e.g. health or education facilities ). <a href="https://youtu.be/izIb-H56gms?si=6e40yEKZvUPOS1jd&amp;t=2379">This video</a> from a separate event has an overview from the team.</p>
+<h1>Vehicle location history data</h1>
+<p>I’m running a proof of concept project to see what use we can make of the data we have from <span class="caps">BRC</span> vehicles’ <span class="caps">GPS</span> trackers. Coming back to it this week, I ran into an issue trying to expand our usage of the <span class="caps">API</span> that provides the vehicle location history. After making a script that pulls the last 24 hours of activity for each vehicle, I tried to expand this to pull 90-day history for a smaller group of vehicles from one department. The <span class="caps">API</span> returned couple of errors (depending on the parameters I used) but the <span class="caps">API</span> is poorly documented so it wasn’t clear what the errors meant or what parameters would make the <span class="caps">API</span> call work.</p>
+<p>Luckily, the provider is very quick to respond to emails — they told me that requesting activity over longer time periods puts too much strain on the server, so requests are restricted to 24 hour periods in the last week. As a workaround, I’ll start building a historic dataset locally — it will take a bit longer to get to a point where I can see analysis over 90 days but as this isn’t an urgent task we can afford to wait.</p>
+<h1>Broken flooding layer on ArcGIS Online</h1>
+<p>I’ve had a script running for a while which updates a layer on ArcGIS Online with the latest flood warnings for England. (Data for Wales is published through a separate <span class="caps">API</span>, and data for Scotland isn’t available yet.) A colleague flagged that it hasn’t been updating so I spent a morning troubleshooting it. In the end it turned out to be an invalid column name and invalid attribute data in a couple of other columns (where the values were nested <span class="caps">JSON</span> data). None of these columns were needed for the dataset so I left them out and the process started working again.</p>
+<p>It took me a long time to figure out what was causing the issue, even though I’ve come across both types of error before — so I’ve started a troubleshooting checklist for the next time something like this happens.</p>
+    <section>
+
+      <p>
+          Category: <a href="https://www.parallels.lat/category/2024.html">2024</a>
+      </p>
+        <p>
+          Tags:
+            <a href="https://www.parallels.lat/tag/weeknotes.html">weeknotes</a>
+        </p>
+    </section>
+  </article>
+        </div>
+      </header></main>
+      <footer>
+
+      </footer>
+  </body>
+</html>

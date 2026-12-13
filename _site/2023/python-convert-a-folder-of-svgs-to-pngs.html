@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+
+<html lang="en">
+  <head>
+        <title>Parallels - Python: Convert a folder of SVGs to PNGs</title>
+      <meta charset="utf-8"/>
+      <meta content="Pelican" name="generator"/>
+      <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+        <meta content="Mostly maps." name="description">
+        <link href="https://www.parallels.lat/custom-theme/css/simple.css" rel="stylesheet" type="text/css"/>
+        <link href="https://www.parallels.lat/feeds/all.atom.xml" rel="alternate" title="Parallels Full Atom Feed" type="application/atom+xml"/>
+        <link href="https://www.parallels.lat/feeds/2023.atom.xml" rel="alternate" title="Parallels Categories Atom Feed" type="application/atom+xml"/>
+
+
+
+
+    <meta content="python" name="tags"/>
+    <meta content="graphics" name="tags"/>
+    <meta content="file-conversion" name="tags"/>
+
+  </meta></head>
+
+  <body>
+    <main>
+      <header>
+          <nav>
+            <a href="https://www.parallels.lat/">Home</a>
+            <a href="/feeds/all.atom.xml">RSS</a>
+        
+      </nav>
+        <div>
+  <article>
+    <header>
+      <h2>
+        <a href="https://www.parallels.lat/2023/python-convert-a-folder-of-svgs-to-pngs.html" rel="bookmark" title="Permalink to Python: Convert a folder of SVGs to PNGs">Python: Convert a folder of SVGs to PNGs</a></h2>
+      
+            <p>Published: <time datetime="2023-02-18T00:00:00+00:00">
+        18 February 2023
+      </time></p>
+    </header>
+    <p>For a work thing I had a folder of <span class="caps">SVG</span> icons to use for map symbology that I wanted to also have as PNGs to use in PowerPoints, Word docs, etc. when needed. </p>
+<p><span class="caps">IFRC</span> <a href="https://go-user-library.ifrc.org/brand-design/iconography">share icons</a> as SVGs which is good for graphic design and web development but not always user friendly for people who don’t know how to use them. I thought it would be useful to have them as PNGs too, to have another option available. There are 185 icons, so saving as <span class="caps">PNG</span> manually in Inkscape would take too long. I had a go at using the Inkscape batch processing tool, but couldn’t get it to work. So instead I looked up how to use Python and found a method on <a href="https://superuser.com/a/1321947">Stack Exchange</a> that uses the <a href="https://cairosvg.org/">cairosvg</a> library to convert from <span class="caps">SVG</span>. </p>
+<p>It’s a simple loop that runs through every file in the directory and uses cairosvg to convert to <span class="caps">PNG</span>. It worked perfectly.  </p>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">os</span> 
+<span class="kn">import</span><span class="w"> </span><span class="nn">cairosvg</span>
+
+<span class="k">for</span> <span class="n">file</span> <span class="ow">in</span> <span class="n">os</span><span class="o">.</span><span class="n">listdir</span><span class="p">(</span><span class="s1">'./SVG_icons/'</span><span class="p">):</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">file</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">'.svg'</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>    <span class="c1"># get the file name before the extension</span>
+    <span class="n">cairosvg</span><span class="o">.</span><span class="n">svg2png</span><span class="p">(</span><span class="n">url</span><span class="o">=</span><span class="s1">'./SVG_icons/'</span> <span class="o">+</span> <span class="n">name</span> <span class="o">+</span> <span class="s1">'.svg'</span><span class="p">,</span> <span class="n">write_to</span> <span class="o">=</span> <span class="s1">'./PNG_icons/'</span> <span class="o">+</span> <span class="n">name</span> <span class="o">+</span> <span class="s1">'.png'</span><span class="p">)</span> 
+    <span class="c1"># use cairosvg to convert from SVG to PNG, using the same filename</span>
+</code></pre></div>
+    <section>
+
+      <p>
+          Category: <a href="https://www.parallels.lat/category/2023.html">2023</a>
+      </p>
+        <p>
+          Tags:
+            <a href="https://www.parallels.lat/tag/python.html">python</a>
+            <a href="https://www.parallels.lat/tag/graphics.html">graphics</a>
+            <a href="https://www.parallels.lat/tag/file-conversion.html">file-conversion</a>
+        </p>
+    </section>
+  </article>
+        </div>
+      </header></main>
+      <footer>
+
+      </footer>
+  </body>
+</html>

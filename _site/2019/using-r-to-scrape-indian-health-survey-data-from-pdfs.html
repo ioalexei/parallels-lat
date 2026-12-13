@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+
+<html lang="en">
+  <head>
+        <title>Parallels - Using R to scrape Indian health survey data from PDFs</title>
+      <meta charset="utf-8"/>
+      <meta content="Pelican" name="generator"/>
+      <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+        <meta content="Mostly maps." name="description">
+        <link href="https://www.parallels.lat/custom-theme/css/simple.css" rel="stylesheet" type="text/css"/>
+        <link href="https://www.parallels.lat/feeds/all.atom.xml" rel="alternate" title="Parallels Full Atom Feed" type="application/atom+xml"/>
+        <link href="https://www.parallels.lat/feeds/2019.atom.xml" rel="alternate" title="Parallels Categories Atom Feed" type="application/atom+xml"/>
+
+
+
+
+    <meta content="R" name="tags"/>
+    <meta content="scraping" name="tags"/>
+    <meta content="pdfs" name="tags"/>
+
+  </meta></head>
+
+  <body>
+    <main>
+      <header>
+          <nav>
+            <a href="https://www.parallels.lat/">Home</a>
+            <a href="/feeds/all.atom.xml">RSS</a>
+        
+      </nav>
+        <div>
+  <article>
+    <header>
+      <h2>
+        <a href="https://www.parallels.lat/2019/using-r-to-scrape-indian-health-survey-data-from-pdfs.html" rel="bookmark" title="Permalink to Using R to scrape Indian health survey data from PDFs">Using R to scrape Indian health survey data from PDFs</a></h2>
+      
+            <p>Published: <time datetime="2019-07-16T00:00:00+01:00">
+        16 July 2019
+      </time></p>
+    </header>
+    <h1>Aim</h1>
+<p>I want to be able to create a map of district-level child malnutrition data for India. This data is available online at the <a href="http://rchiips.org/nfhs/index.shtml">National Family Health Survey website</a>, but unfortunately the data is only available in <span class="caps">PDF</span> form and the website is often offline. It would be useful to have the data in table format and stored locally so that it can be used in <span class="caps">GIS</span> software. </p>
+<p>If there were just a handful of data sheets to get data from, it would be easier to just copy the data by hand into a spreadsheet or add directly into <span class="caps">GIS</span> software. However, India has 33 states and over 600 districts, so clearly it would take too long to download each <span class="caps">PDF</span> and then copy out the data - I needed to find a way to automate this process. </p>
+<p>I wrote this script while learning R and trying to solve this particular problem. There was quite a lot of trial and error involved, and I didn’t follow software engineering practices so the code could be improved. However, it works for what I needed and hopefully makes sense to you reading it. I’ve included footnotes for each section with links to the pages that helped me solve each step. </p>
+<h1>Automating the process</h1>
+<h2>Set-up</h2>
+<p>To begin, let’s load the necessary libraries. </p>
+<div class="highlight"><pre><span></span><code><span class="kn">library</span><span class="p">(</span><span class="nx">tidyverse</span><span class="p">)</span>
+<span class="kn">library</span><span class="p">(</span><span class="nx">stringr</span><span class="p">)</span>
+<span class="kn">library</span><span class="p">(</span><span class="nx">tabulizer</span><span class="p">)</span>
+<span class="kn">library</span><span class="p">(</span><span class="nx">rvest</span><span class="p">)</span>
+</code></pre></div>
+
+<h2>Scrape web pages</h2>
+<p>The <a href="http://rchiips.org/nfhs/index.shtml">National Family Health Survey website</a> has a page for <a href="http://rchiips.org/nfhs/districtfactsheet_NFHS-4.shtml">district fact-sheets</a> for the 2015-16 survey that allows you to click through two sets of menus to get to the PDFs. First you select the state and then the district, which downloads the data sheet for that district. </p>
+<p>After experimenting with a couple of scraping packages, I found <code>rvest</code>, which seemed the most intuitive to use. This chunk reads the list on the main page and creates a list of the URLs for each state. <sup id="fnref:1"><a class="footnote-ref" href="#fn:1">1</a></sup></p>
+<div class="highlight"><pre><span></span><code><span class="n">nfhs_site</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="ss">"http://rchiips.org/nfhs/districtfactsheet_NFHS-4.shtml"</span>
+
+<span class="n">state_pages</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">read_html</span><span class="p">(</span><span class="n">nfhs_site</span><span class="p">)</span><span class="w"> </span><span class="o">%&gt;%</span><span class="w"> </span>
+<span class="w">  </span><span class="n">html_nodes</span><span class="p">(</span><span class="s1">'select'</span><span class="p">)</span><span class="w"> </span><span class="o">%&gt;%</span><span class="w"> </span>
+<span class="w">  </span><span class="k">map</span><span class="p">(</span><span class="o">~</span><span class="n">html_nodes</span><span class="p">(.</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="s1">'option'</span><span class="p">)</span><span class="w"> </span><span class="o">%&gt;%</span><span class="w"> </span>
+<span class="w">        </span><span class="n">html_attr</span><span class="p">(</span><span class="s1">'value'</span><span class="p">)</span><span class="w"> </span><span class="o">%&gt;%</span><span class="w"> </span>
+<span class="w">        </span><span class="n">gsub</span><span class="p">(</span><span class="n">pattern</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'\\t|\\r|\\n'</span><span class="p">,</span><span class="w"> </span><span class="n">replacement</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">''</span><span class="p">)</span>
+<span class="w">  </span><span class="p">)</span>
+
+<span class="n">base_url</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="ss">"http://rchiips.org/nfhs/"</span>
+
+<span class="n">state_urls</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">list</span><span class="p">()</span>
+<span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="mi">1</span><span class="err">:</span><span class="n">length</span><span class="p">(</span><span class="n">state_pages</span><span class="o">[</span><span class="n">[1</span><span class="o">]</span><span class="err">]</span><span class="p">))</span><span class="err">{</span>
+<span class="w">  </span><span class="n">url</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">paste0</span><span class="p">(</span><span class="n">base_url</span><span class="p">,</span><span class="w"> </span><span class="n">state_pages</span><span class="o">[</span><span class="n">[1</span><span class="o">]</span><span class="err">]</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="p">)</span>
+<span class="w">  </span><span class="n">state_urls</span><span class="o">[</span><span class="n">[i</span><span class="o">]</span><span class="err">]</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">url</span><span class="w"> </span>
+<span class="err">}</span>
+
+<span class="n">unlist</span><span class="p">(</span><span class="n">state_urls</span><span class="p">)</span><span class="w"> </span><span class="err">#</span><span class="w"> </span><span class="n">flatten</span><span class="w"> </span><span class="n">the</span><span class="w"> </span><span class="n">list</span>
+<span class="n">state_urls</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">state_urls</span><span class="o">[</span><span class="n">-1</span><span class="o">]</span><span class="w"> </span><span class="err">#</span><span class="w"> </span><span class="n">remove</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="n">blank</span><span class="w"> </span><span class="n">entry</span>
+</code></pre></div>
+
+<p>The process repeats for each of those pages to create a list of data sheet PDFs for every district in a state. </p>
+<div class="highlight"><pre><span></span><code><span class="n">district_pdfs</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">list</span><span class="p">()</span>
+<span class="kr">for</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="kr">in</span><span class="w"> </span><span class="n">state_urls</span><span class="p">){</span>
+<span class="w">  </span><span class="n">district_pdfs</span><span class="p">[[</span><span class="n">i</span><span class="p">]]</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">read_html</span><span class="p">(</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="o">%&gt;%</span><span class="w"> </span><span class="nf">html_nodes</span><span class="p">(</span><span class="s">'option'</span><span class="p">)</span><span class="w"> </span><span class="o">%&gt;%</span><span class="w"> </span><span class="nf">html_attr</span><span class="p">(</span><span class="s">'value'</span><span class="p">)</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2>Download PDFs</h2>
+<p>Now that I have a <span class="caps">URL</span> for every <span class="caps">PDF</span>, I can loop through and download them. To keep things tidy, I extracted the two-letter state code from the <span class="caps">URL</span> and made a folder using the code that I can save the PDFs for that state into. <sup id="fnref:2"><a class="footnote-ref" href="#fn:2">2</a></sup> <sup id="fnref:3"><a class="footnote-ref" href="#fn:3">3</a></sup> When I first tried this the PDFs downloaded as blank files. Adding the <code>mode="wb"</code> flag to <code>download.file</code> fixed this. <sup id="fnref:4"><a class="footnote-ref" href="#fn:4">4</a></sup></p>
+<div class="highlight"><pre><span></span><code><span class="nf">ifelse</span><span class="p">(</span><span class="o">!</span><span class="nf">dir.exists</span><span class="p">(</span><span class="s">"data"</span><span class="p">),</span><span class="w"> </span><span class="nf">dir.create</span><span class="p">(</span><span class="s">"data"</span><span class="p">))</span><span class="w"> </span><span class="c1"># check if data directory exists, if not create it. </span>
+
+<span class="kr">for</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="kr">in</span><span class="w"> </span><span class="n">district_pdfs</span><span class="p">){</span><span class="w"> </span><span class="c1">#do any filtering of states here - it can take a long time!</span>
+<span class="w">  </span><span class="n">d_code</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">str_sub</span><span class="p">(</span><span class="n">i</span><span class="p">[</span><span class="m">2</span><span class="p">],</span><span class="w"> </span><span class="n">start</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">6</span><span class="p">,</span><span class="w"> </span><span class="n">end</span><span class="o">=</span><span class="m">7</span><span class="p">)</span>
+
+<span class="w">  </span><span class="nf">dir.create</span><span class="p">(</span><span class="nf">file.path</span><span class="p">(</span><span class="nf">paste0</span><span class="p">(</span><span class="s">"data/"</span><span class="p">,</span><span class="w"> </span><span class="n">d_code</span><span class="p">)),</span><span class="w"> </span><span class="n">recursive</span><span class="o">=</span><span class="kc">TRUE</span><span class="p">)</span>
+
+<span class="w">  </span><span class="kr">for</span><span class="w"> </span><span class="p">(</span><span class="n">p</span><span class="w"> </span><span class="kr">in</span><span class="w"> </span><span class="n">i</span><span class="p">[</span><span class="m">-1</span><span class="p">]){</span>
+<span class="w">    </span><span class="nf">download.file</span><span class="p">(</span><span class="nf">paste0</span><span class="p">(</span><span class="s">"http://rchiips.org/nfhs/"</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">),</span><span class="w"> </span><span class="nf">paste0</span><span class="p">(</span><span class="s">"data/"</span><span class="p">,</span><span class="w"> </span><span class="n">d_code</span><span class="p">,</span><span class="w"> </span><span class="s">"/"</span><span class="p">,</span><span class="w"> </span><span class="nf">str_sub</span><span class="p">(</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">start</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">9</span><span class="p">)),</span><span class="n">mode</span><span class="o">=</span><span class="s">"wb"</span><span class="p">)</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2>Extract data from PDFs</h2>
+<p>The next step is to extract the data from the PDFs. As with scraping, I found a number of methods for reading table data from PDFs in R. The package I found most straighforward was <code>tabulizer</code>. <sup id="fnref:5"><a class="footnote-ref" href="#fn:5">5</a></sup></p>
+<p>Now I can loop through each directory and process each <span class="caps">PDF</span>. <sup id="fnref:6"><a class="footnote-ref" href="#fn:6">6</a></sup> Luckily, each <span class="caps">PDF</span> is in the same format and the data I want is on the same page in all of the files. This allowed me to set a single page to extract with <code>pages = 4</code> (only extract from page 4) which cuts down on processing time and avoids some extra steps of searching and extracting the right pages afterwards. </p>
+<p>First, I extract the data from page 4 of the <span class="caps">PDF</span> and convert it to a data.frame.</p>
+<div class="highlight"><pre><span></span><code><span class="n">files</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">list</span><span class="p">()</span><span class="w"> </span><span class="c1">#  reset from previous run </span>
+<span class="n">files</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">list.files</span><span class="p">(</span><span class="s">"data/"</span><span class="p">,</span><span class="w"> </span><span class="n">pattern</span><span class="o">=</span><span class="s">".pdf"</span><span class="p">,</span><span class="w"> </span><span class="n">recursive</span><span class="o">=</span><span class="kc">TRUE</span><span class="p">,</span><span class="w"> </span><span class="n">full.names</span><span class="o">=</span><span class="kc">TRUE</span><span class="p">)</span><span class="w"> </span><span class="c1"># if you don't want to run for all states, change the directory here</span>
+
+<span class="kr">for</span><span class="w"> </span><span class="p">(</span><span class="n">f</span><span class="w"> </span><span class="kr">in</span><span class="w"> </span><span class="n">files</span><span class="p">){</span>
+<span class="w">  </span><span class="n">df_results</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">extract_tables</span><span class="p">(</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="n">pages</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">4</span><span class="p">)</span>
+<span class="w">  </span><span class="n">df2</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">data.frame</span><span class="p">(</span><span class="n">df_results</span><span class="p">)</span>
+</code></pre></div>
+
+<p>Then, I do some tidying: fix the column names and remove some unneeded rows at the top. <sup id="fnref:7"><a class="footnote-ref" href="#fn:7">7</a></sup> </p>
+<div class="highlight"><pre><span></span><code><span class="w">  </span><span class="n">x1</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">df_results</span><span class="p">[[</span><span class="m">1</span><span class="p">]][</span><span class="m">1</span><span class="p">,</span><span class="m">1</span><span class="p">]</span>
+<span class="w">  </span><span class="n">x2</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">df_results</span><span class="p">[[</span><span class="m">1</span><span class="p">]][</span><span class="m">2</span><span class="p">,</span><span class="m">2</span><span class="p">]</span>
+<span class="w">  </span><span class="nf">colnames</span><span class="p">(</span><span class="n">df2</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">c</span><span class="p">(</span><span class="n">x1</span><span class="p">,</span><span class="w"> </span><span class="n">x2</span><span class="p">)</span>
+<span class="w">  </span><span class="n">df2</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">df2</span><span class="p">[</span><span class="m">-1</span><span class="p">,]</span>
+<span class="w">  </span><span class="n">df2</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">df2</span><span class="p">[</span><span class="m">-1</span><span class="p">,]</span>
+</code></pre></div>
+
+<p>The data.frame is still a bit messy, but rather than spending lots of time tidying up formatting for rows I don’t need to use, I decided to just extract the rows with the data I need. The survey questions relating to child malnutrition rates are numbers 68—71. As the question numbers are included in the data frame, I can run a text search for those numbers and pull them out into a new variable <code>q67_71</code>. <sup id="fnref:9"><a class="footnote-ref" href="#fn:9">9</a></sup> </p>
+<div class="highlight"><pre><span></span><code><span class="w">  </span><span class="n">q68_71</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">df2</span><span class="w"> </span><span class="o">%&gt;%</span><span class="w"> </span><span class="nf">filter</span><span class="p">(</span><span class="nf">str_detect</span><span class="p">(</span><span class="n">Indicators</span><span class="p">,</span><span class="w"> </span><span class="s">"68."</span><span class="p">)</span><span class="o">|</span><span class="nf">str_detect</span><span class="p">(</span><span class="n">Indicators</span><span class="p">,</span><span class="w"> </span><span class="s">"69."</span><span class="p">)</span><span class="o">|</span><span class="nf">str_detect</span><span class="p">(</span><span class="n">Indicators</span><span class="p">,</span><span class="w"> </span><span class="s">"70."</span><span class="p">)</span><span class="o">|</span><span class="nf">str_detect</span><span class="p">(</span><span class="n">Indicators</span><span class="p">,</span><span class="w"> </span><span class="s">"71."</span><span class="p">))</span>
+</code></pre></div>
+
+<p>At this stage I realised the PDFs are not quite all formatted the same. For districts that are only urban or rural, two columns are provided, <code>Urban</code>/<code>Rural</code> and <code>Total</code> but for districts that are both urban and rural, three columns are provided: <code>Urban</code>, <code>Rural</code> and <code>Total</code>. The <span class="caps">PDF</span> extraction bundles all of these into a single column, which I need to split apart. </p>
+<p>First, I use <code>if</code> statements to check the column name to see which category it falls into. For each option, I set a flag and then in the next chunk process the columns depending on which flag is set. </p>
+<div class="highlight"><pre><span></span><code><span class="w">  </span><span class="c1"># if cols are rural and total, set flag </span>
+<span class="w">  </span><span class="kr">if</span><span class="w"> </span><span class="p">(</span><span class="nf">colnames</span><span class="p">(</span><span class="n">q68_71</span><span class="p">)[</span><span class="m">2</span><span class="p">]</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">"Rural Total"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="n">RT</span><span class="w"> </span><span class="o">&lt;-</span><span class="w">  </span><span class="kc">TRUE</span><span class="p">}</span><span class="w"> </span><span class="kr">else</span><span class="w"> </span><span class="p">{</span><span class="n">RT</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="kc">FALSE</span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1"># if cols are urban and total, set flag </span>
+<span class="w">  </span><span class="kr">if</span><span class="w"> </span><span class="p">(</span><span class="nf">colnames</span><span class="p">(</span><span class="n">q68_71</span><span class="p">)[</span><span class="m">2</span><span class="p">]</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">"Urban Total"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="n">UT</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="kc">TRUE</span><span class="p">}</span><span class="w"> </span><span class="kr">else</span><span class="w"> </span><span class="p">{</span><span class="n">UT</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="kc">FALSE</span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1"># if cols are urban, rural and total, set flag </span>
+<span class="w">  </span><span class="kr">if</span><span class="w"> </span><span class="p">(</span><span class="nf">colnames</span><span class="p">(</span><span class="n">q68_71</span><span class="p">)[</span><span class="m">2</span><span class="p">]</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">"Urban Rural Total"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="n">URT</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="kc">TRUE</span><span class="p">}</span><span class="w"> </span><span class="kr">else</span><span class="w"> </span><span class="p">{</span><span class="n">URT</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="kc">FALSE</span><span class="p">}</span>
+</code></pre></div>
+
+<p>Now I can split the second column on the space character (<code>" "</code>) and insert the new columns into the data frame before removing the redundant data in the combined column. </p>
+<div class="highlight"><pre><span></span><code><span class="w">  </span><span class="c1"># split columns and rename depending on flag  </span>
+<span class="w">  </span><span class="kr">if</span><span class="w"> </span><span class="p">(</span><span class="n">RT</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="kc">TRUE</span><span class="p">){</span>
+<span class="w">    </span><span class="n">q68_71</span><span class="p">[</span><span class="s">"Rural"</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">str_split_fixed</span><span class="p">(</span><span class="n">q68_71</span><span class="o">$</span><span class="n">`Rural Total`</span><span class="p">,</span><span class="w"> </span><span class="s">" "</span><span class="p">,</span><span class="w"> </span><span class="m">2</span><span class="p">)[,</span><span class="m">1</span><span class="p">]</span><span class="w"> </span><span class="c1"># insert split column into data.frame</span>
+<span class="w">    </span><span class="n">q68_71</span><span class="p">[</span><span class="s">"Total"</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">str_split_fixed</span><span class="p">(</span><span class="n">q68_71</span><span class="o">$</span><span class="n">`Rural Total`</span><span class="p">,</span><span class="w"> </span><span class="s">" "</span><span class="p">,</span><span class="w"> </span><span class="m">2</span><span class="p">)[,</span><span class="m">2</span><span class="p">]</span>
+<span class="w">    </span><span class="n">q68_71</span><span class="p">[</span><span class="s">"Rural Total"</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="kc">NULL</span><span class="w">    </span><span class="c1"># remove original column </span>
+<span class="w">    </span><span class="n">RT</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="kc">FALSE</span><span class="w">                   </span><span class="c1"># reset the flag </span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="kr">if</span><span class="w"> </span><span class="p">(</span><span class="n">UT</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="kc">TRUE</span><span class="p">){</span>
+<span class="w">    </span><span class="n">q68_71</span><span class="p">[</span><span class="s">"Urban"</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">str_split_fixed</span><span class="p">(</span><span class="n">q68_71</span><span class="o">$</span><span class="n">`Urban Total`</span><span class="p">,</span><span class="w"> </span><span class="s">" "</span><span class="p">,</span><span class="w"> </span><span class="m">2</span><span class="p">)[,</span><span class="m">1</span><span class="p">]</span>
+<span class="w">    </span><span class="n">q68_71</span><span class="p">[</span><span class="s">"Total"</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">str_split_fixed</span><span class="p">(</span><span class="n">q68_71</span><span class="o">$</span><span class="n">`Urban Total`</span><span class="p">,</span><span class="w"> </span><span class="s">" "</span><span class="p">,</span><span class="w"> </span><span class="m">2</span><span class="p">)[,</span><span class="m">2</span><span class="p">]</span>
+<span class="w">    </span><span class="n">q68_71</span><span class="p">[</span><span class="s">"Urban Total"</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="kc">NULL</span><span class="w"> </span>
+<span class="w">    </span><span class="n">UT</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="kc">FALSE</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="kr">if</span><span class="w"> </span><span class="p">(</span><span class="n">URT</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="kc">TRUE</span><span class="p">){</span>
+<span class="w">    </span><span class="n">q68_71</span><span class="p">[</span><span class="s">"Urban"</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">str_split_fixed</span><span class="p">(</span><span class="n">q68_71</span><span class="o">$</span><span class="n">`Urban Rural Total`</span><span class="p">,</span><span class="w"> </span><span class="s">" "</span><span class="p">,</span><span class="w"> </span><span class="m">3</span><span class="p">)[,</span><span class="m">1</span><span class="p">]</span>
+<span class="w">    </span><span class="n">q68_71</span><span class="p">[</span><span class="s">"Rural"</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">str_split_fixed</span><span class="p">(</span><span class="n">q68_71</span><span class="o">$</span><span class="n">`Urban Rural Total`</span><span class="p">,</span><span class="w"> </span><span class="s">" "</span><span class="p">,</span><span class="w"> </span><span class="m">3</span><span class="p">)[,</span><span class="m">2</span><span class="p">]</span>
+<span class="w">    </span><span class="n">q68_71</span><span class="p">[</span><span class="s">"Total"</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">str_split_fixed</span><span class="p">(</span><span class="n">q68_71</span><span class="o">$</span><span class="n">`Urban Rural Total`</span><span class="p">,</span><span class="w"> </span><span class="s">" "</span><span class="p">,</span><span class="w"> </span><span class="m">3</span><span class="p">)[,</span><span class="m">3</span><span class="p">]</span>
+<span class="w">    </span><span class="n">q68_71</span><span class="p">[</span><span class="s">"Urban Rural Total"</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="kc">NULL</span>
+<span class="w">    </span><span class="n">URT</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="kc">FALSE</span>
+<span class="w">  </span><span class="p">}</span>
+</code></pre></div>
+
+<h2>Export as csv</h2>
+<p>Now that I’ve got the data I need for this district, I’ll write it out to <span class="caps">CSV</span> using <code>write_csv</code> (<span class="caps">NB</span> not <code>write.csv</code>).<sup id="fnref:8"><a class="footnote-ref" href="#fn:8">8</a></sup> The code picks out the two-letter state code from the file path and saves the <span class="caps">CSV</span> into that folder with the state code, district code and district name. </p>
+<div class="highlight"><pre><span></span><code><span class="w">  </span><span class="nf">write_csv</span><span class="p">(</span><span class="n">q68_71</span><span class="p">,</span><span class="w"> </span><span class="n">path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">file.path</span><span class="p">(</span><span class="nf">paste0</span><span class="p">(</span><span class="s">"data/"</span><span class="p">,</span><span class="w"> </span><span class="nf">str_sub</span><span class="p">(</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="n">start</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">9</span><span class="p">,</span><span class="w"> </span><span class="n">end</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">10</span><span class="p">),</span><span class="w"> </span><span class="s">"/"</span><span class="p">,</span><span class="w"> </span>
+<span class="w">  </span><span class="o">+</span><span class="w"> </span><span class="nf">str_sub</span><span class="p">(</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="n">start</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">9</span><span class="p">,</span><span class="w"> </span><span class="n">end</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">-5</span><span class="p">),</span><span class="w"> </span><span class="s">".csv"</span><span class="p">)),</span><span class="w"> </span><span class="n">append</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">FALSE</span><span class="p">,</span><span class="w"> </span><span class="n">col_names</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">TRUE</span><span class="p">)</span>
+<span class="w">  </span><span class="p">}</span>
+</code></pre></div>
+
+<p>The loop then continues through all the PDFs in each folder in my data directory. </p>
+<p>While I’ve chosen to look specifically at the data on child malnutrition, it would be very easy to edit the script to pull out data for other questions by changing the search string that identifies the questions (or the page that gets extracted from the <span class="caps">PDF</span>). </p>
+<p>It would probably be better to get all of the data into a single file, but for now it’s good enough to just have it extracted and waiting to be joined to district geographies. This next step will be the subject of another post. </p>
+<h1>Full script</h1>
+<p><span class="dquo">“</span>`r
+library(tidyverse)
+library(stringr)
+library(tabulizer) library(rvest)</p>
+<p>nfhs_site &lt;- “http://rchiips.org/nfhs/districtfactsheet_NFHS-4.shtml”</p>
+<p>state_pages &lt;- read_html(nfhs_site) %&gt;% 
+  html_nodes(‘select’) %&gt;% 
+  map(~html_nodes(.x, ‘option’) %&gt;% 
+        html_attr(‘value’) %&gt;% 
+        gsub(pattern = ‘\t|\r|\n’, replacement = ”) )</p>
+<p>base_url &lt;- “http://rchiips.org/nfhs/”</p>
+<p>state_urls &lt;- list()
+for (i in 1:length(state_pages[[1]])){
+  url &lt;- paste0(base_url, state_pages[[1]][i])
+  state_urls[[i]] &lt;- url }</p>
+<p>unlist(state_urls) # flatten the list
+state_urls &lt;- state_urls[-1] # remove a blank entry</p>
+<p>district_pdfs &lt;- list()
+for (i in state_urls){
+  district_pdfs[[i]] &lt;- read_html(i) %&gt;% html_nodes(‘option’) %&gt;% html_attr(‘value’) }</p>
+<p>ifelse(!dir.exists(“data”), dir.create(“data”)) # check if data directory exists, if not create it. </p>
+<p>for (i in district_pdfs){ #do any filtering of states here - it can take a long time!
+  d_code &lt;- str_sub(i[2], start = 6, end=7)</p>
+<p>dir.create(file.path(paste0(“data/”, d_code)), recursive=<span class="caps">TRUE</span>)</p>
+<p>for (p in i[-1]){
+    download.file(paste0(“http://rchiips.org/nfhs/”, p), paste0(“data/”, d_code, “/”, str_sub(p, start = 9)),mode=”wb”)
+  } }</p>
+<p>files &lt;- list() #  reset from previous run 
+files &lt;- list.files(“data/”, pattern=”.pdf”, recursive=<span class="caps">TRUE</span>, full.names=<span class="caps">TRUE</span>) # if you don’t want to run for all states, change the directory here</p>
+<p>for (f in files){
+  df_results &lt;- extract_tables(f, pages = 4)
+  df2 &lt;- data.frame(df_results)</p>
+<p>x1 &lt;- df_results[[1]][1,1]
+  x2 &lt;- df_results[[1]][2,2]
+  colnames(df2) &lt;- c(x1, x2)
+  df2 &lt;- df2[-1,]
+  df2 &lt;- df2[-1,]</p>
+<p>q68_71 &lt;- df2 %&gt;% filter(str_detect(Indicators, “68.”)|str_detect(Indicators, “69.”)|str_detect(Indicators, “70.”)|str_detect(Indicators, “71.”))</p>
+<div class="highlight"><pre><span></span><code>#<span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="nv">cols</span><span class="w"> </span><span class="nv">are</span><span class="w"> </span><span class="nv">rural</span><span class="w"> </span><span class="nv">and</span><span class="w"> </span><span class="nv">total</span>,<span class="w"> </span><span class="nv">set</span><span class="w"> </span><span class="nv">flag</span>
+</code></pre></div>
+
+<p>if (colnames(q68_71)[2] == “Rural Total”) {<span class="caps">RT</span> &lt;-  <span class="caps">TRUE</span>} else {<span class="caps">RT</span> &lt;- <span class="caps">FALSE</span>}</p>
+<p># if cols are urban and total, set flag 
+  if (colnames(q68_71)[2] == “Urban Total”) {<span class="caps">UT</span> &lt;- <span class="caps">TRUE</span>} else {<span class="caps">UT</span> &lt;- <span class="caps">FALSE</span>}</p>
+<p># if cols are urban, rural and total, set flag 
+  if (colnames(q68_71)[2] == “Urban Rural Total”) {<span class="caps">URT</span> &lt;- <span class="caps">TRUE</span>} else {<span class="caps">URT</span> &lt;- <span class="caps">FALSE</span>}</p>
+<p># split columns and rename depending on flag<br/>
+  if (<span class="caps">RT</span> == <span class="caps">TRUE</span>){
+    q68_71[“Rural”] &lt;- str_split_fixed(q68_71$<code>Rural Total</code>, ” “, 2)[,1] # insert split column into data.frame
+    q68_71[“Total”] &lt;- str_split_fixed(q68_71$<code>Rural Total</code>, ” “, 2)[,2]
+    q68_71[“Rural Total”] &lt;- <span class="caps">NULL</span>    # remove original column 
+    <span class="caps">RT</span> &lt;- <span class="caps">FALSE</span>                   # reset the flag 
+  }
+  if (<span class="caps">UT</span> == <span class="caps">TRUE</span>){
+    q68_71[“Urban”] &lt;- str_split_fixed(q68_71$<code>Urban Total</code>, ” “, 2)[,1]
+    q68_71[“Total”] &lt;- str_split_fixed(q68_71$<code>Urban Total</code>, ” “, 2)[,2]
+    q68_71[“Urban Total”] &lt;- <span class="caps">NULL</span> 
+    <span class="caps">UT</span> &lt;- <span class="caps">FALSE</span>
+  }
+  if (<span class="caps">URT</span> == <span class="caps">TRUE</span>){
+    q68_71[“Urban”] &lt;- str_split_fixed(q68_71$<code>Urban Rural Total</code>, ” “, 3)[,1]
+    q68_71[“Rural”] &lt;- str_split_fixed(q68_71$<code>Urban Rural Total</code>, ” “, 3)[,2]
+    q68_71[“Total”] &lt;- str_split_fixed(q68_71$<code>Urban Rural Total</code>, ” “, 3)[,3]
+    q68_71[“Urban Rural Total”] &lt;- <span class="caps">NULL</span>
+    <span class="caps">URT</span> &lt;- <span class="caps">FALSE</span>
+  }
+    write_csv(q68_71, path = file.path(paste0(“data/”, str_sub(f, start = 9, end = 10), “/”, str_sub(f, start = 9, end = -5), “.csv”)), append = <span class="caps">FALSE</span>, col_names = <span class="caps">TRUE</span>)
+  } “`</p>
+<h1>Footnotes</h1>
+<div class="footnote">
+<hr/>
+<ol>
+<li id="fn:1">
+<p><a href="https://github.com/tidyverse/rvest">Tidyverse: rvest</a> //  <a href="https://stackoverflow.com/questions/53679009/scrape-and-loop-with-rvest">Stack Overflow: Scrape and loop with Rvest</a> // <a href="https://stackoverflow.com/questions/42259300/how-to-read-an-html-list-from-a-webpage-into-r">Stack Overflow: How to read an <span class="caps">HTML</span> list from a webpage into R</a> <a class="footnote-backref" href="#fnref:1" title="Jump back to footnote 1 in the text">↩</a></p>
+</li>
+<li id="fn:2">
+<p><a href="http://rfunction.com/archives/2432">Function of the day: dir.create</a>,  <a href="https://www.masterdataanalysis.com/r/working-with-files-and-folders-in-r/">Master Data Analysis: Working with files and folders in R</a> <a class="footnote-backref" href="#fnref:2" title="Jump back to footnote 2 in the text">↩</a></p>
+</li>
+<li id="fn:3">
+<p><a href="https://stackoverflow.com/questions/21091202/how-to-index-an-element-of-a-list-object-in-r">Stack Overflow: How to index an element of a list object in R</a> // <a href="https://stackoverflow.com/questions/7201341/how-can-two-strings-be-concatenated">Stack Overflow: How can two strings be concatenated?</a> // <a href="https://stackoverflow.com/questions/23413331/how-to-remove-last-n-characters-from-every-element-in-the-r-vector">Stack Overflow: How to remove last n characters from every element in the R vector</a> <a class="footnote-backref" href="#fnref:3" title="Jump back to footnote 3 in the text">↩</a></p>
+</li>
+<li id="fn:4">
+<p><a href="https://stackoverflow.com/questions/9280243/problems-with-downloading-pdf-file-using-r">Stack Overflow: Problems with Downloading pdf file using R</a> <a class="footnote-backref" href="#fnref:4" title="Jump back to footnote 4 in the text">↩</a></p>
+</li>
+<li id="fn:5">
+<p><a href="https://cran.r-project.org/web/packages/tabulizer/readme/README.html">tabulizer: Extract Tables from PDFs</a> // <a href="https://cran.r-project.org/web/packages/tabulizer/vignettes/tabulizer.html">Introduction to tabulizer</a> // <a href="https://ropensci.org/tutorials/tabulizer_tutorial/">ROpenSci: Tabulizer tutorial</a> <a class="footnote-backref" href="#fnref:5" title="Jump back to footnote 5 in the text">↩</a></p>
+</li>
+<li id="fn:6">
+<p><a href="https://stackoverflow.com/questions/18751361/how-to-loop-over-files-in-different-directories">Stack Overflow: How to loop over files in different directories</a> <a class="footnote-backref" href="#fnref:6" title="Jump back to footnote 6 in the text">↩</a></p>
+</li>
+<li id="fn:7">
+<p><a href="https://stackoverflow.com/questions/20956119/assign-headers-based-on-existing-row-in-dataframe-in-r">Stack Overflow: Assign headers based on existing row in dataframe in R</a> <a class="footnote-backref" href="#fnref:7" title="Jump back to footnote 7 in the text">↩</a></p>
+</li>
+<li id="fn:8">
+<p><a href="https://readr.tidyverse.org/reference/write_delim.html">Tidyverse: Write a data frame to a delimited file</a> <a class="footnote-backref" href="#fnref:8" title="Jump back to footnote 8 in the text">↩</a></p>
+</li>
+<li id="fn:9">
+<p><a href="https://sebastiansauer.github.io/dplyr_filter/">Sebastian Sauer: Some tricks on dplyr::filter</a> // <a href="https://stackoverflow.com/questions/22850026/filtering-row-which-contains-a-certain-string-using-dplyr">Stack OVerflow: Filtering row which contains a certain string using dplyr</a> <a class="footnote-backref" href="#fnref:9" title="Jump back to footnote 9 in the text">↩</a></p>
+</li>
+</ol>
+</div>
+    <section>
+
+      <p>
+          Category: <a href="https://www.parallels.lat/category/2019.html">2019</a>
+      </p>
+        <p>
+          Tags:
+            <a href="https://www.parallels.lat/tag/r.html">R</a>
+            <a href="https://www.parallels.lat/tag/scraping.html">scraping</a>
+            <a href="https://www.parallels.lat/tag/pdfs.html">pdfs</a>
+        </p>
+    </section>
+  </article>
+        </div>
+      </header></main>
+      <footer>
+
+      </footer>
+  </body>
+</html>

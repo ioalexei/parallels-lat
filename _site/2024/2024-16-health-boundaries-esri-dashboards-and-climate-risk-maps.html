@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+
+<html lang="en">
+  <head>
+        <title>Parallels - 2024 ▸ 16 ▸ Health boundaries, ESRI dashboards and climate risk maps</title>
+      <meta charset="utf-8"/>
+      <meta content="Pelican" name="generator"/>
+      <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+        <meta content="Mostly maps." name="description">
+        <link href="https://www.parallels.lat/custom-theme/css/simple.css" rel="stylesheet" type="text/css"/>
+        <link href="https://www.parallels.lat/feeds/all.atom.xml" rel="alternate" title="Parallels Full Atom Feed" type="application/atom+xml"/>
+        <link href="https://www.parallels.lat/feeds/2024.atom.xml" rel="alternate" title="Parallels Categories Atom Feed" type="application/atom+xml"/>
+
+
+
+
+    <meta content="weeknotes" name="tags"/>
+
+  </meta></head>
+
+  <body>
+    <main>
+      <header>
+          <nav>
+            <a href="https://www.parallels.lat/">Home</a>
+            <a href="/feeds/all.atom.xml">RSS</a>
+        
+      </nav>
+        <div>
+  <article>
+    <header>
+      <h2>
+        <a href="https://www.parallels.lat/2024/2024-16-health-boundaries-esri-dashboards-and-climate-risk-maps.html" rel="bookmark" title="Permalink to 2024 ▸ 16 ▸ Health boundaries, ESRI dashboards and climate risk maps">2024 ▸ 16 ▸ Health boundaries, <span class="caps">ESRI</span> dashboards and climate risk maps</a></h2>
+      
+            <p>Published: <time datetime="2024-04-24T00:00:00+01:00">
+        24 April 2024
+      </time></p>
+    </header>
+    <h1>Wrangling health board boundaries</h1>
+<p>This week we had a request from a colleague for a set of health board boundaries he could use in a PowerBI <a href="https://www.microsoft.com/en-gb/industry/blog/cross-industry/2020/01/21/how-to-using-powerbi-shape-map-tool/">Shape Map</a>. This ended up being slightly trickier than I expected — health board boundaries are published separately for each of the home nations, so step one was to round the all up from the official sources.</p>
+<p><img alt="Screnshot of UK health board boundaries" src="https://www.parallels.lat/2024/e94a8d59.png"/>
+<em>Screnshot of <span class="caps">UK</span> health board boundaries</em></p>
+<p>Then, I merged them into a single file in <span class="caps">QGIS</span> and saved them to a GeoJSON. The first output came in at a <span class="caps">50MB</span> which seemed like it would slow down PowerBI when loaded — so I ran <span class="caps">QGIS</span>’ new <a href="https://docs.qgis.org/3.34/en/docs/user_manual/processing_algs/qgis/vectorgeometry.html#simplify">area-based simplification</a> algorithm to get a 1.<span class="caps">2MB</span> file.</p>
+<p>However, the Shape Map tool takes <a href="https://github.com/topojson/topojson">TopoJSON</a> format as an input, and <span class="caps">QGIS</span> doesn’t export to TopoJSON. Instead, I ran the file through <a href="https://geojson.io/">geojson.io</a>, which can export as TopoJSON. Despite taking more steps than I expected, the end result worked with Shape Map in PowerBI, and our colleague can now use the map to filter his data on their dashboard.</p>
+<h1>ArcGIS Dashboards</h1>
+<p>Based on another request, I spend some time exploring <a href="https://www.esri.com/en-us/arcgis/products/arcgis-dashboards/overview">ArcGIS Online’s dashboarding capabilities</a>. It’s not as fully featured or as intuitive as PowerBI, but unlike PowerBI we have the ability to publish a <span class="caps">AGOL</span> dashboard outside the organisation. This means, for example, that we can make a dashboard and embed it on a public website, which at the moment we can’t do with PowerBI dashboards because of the way permissions are set up in Sharepoint/Office 365.</p>
+<p><img alt="Example of an ArcGIS dashboard from the ESRI website. " src="https://www.parallels.lat/2024/ad15942b.jpeg"/></p>
+<p><em>Example of an ArcGIS dashboard from the <span class="caps">ESRI</span> website. <a href="https://www.esri.com/en-us/landing-page/product/2020/raleigh-nc-case-study">Source</a>.</em></p>
+<p>It took quite a lot of experimentation to get a dashboard that was useable and getting filters working takes a lot of clicking around various settings, but the demo dashboard was passable. In the end, the requestor decided they didn’t think a dashboard was right for what they want to show. Still, at least I’ll have a better idea of what’s possible with <span class="caps">AGOL</span> dashboards the next time they come up.</p>
+<h1>Climate risk maps</h1>
+<p><img alt="Screenshot of UK Climate Risk Indicators interface." src="https://www.parallels.lat/2024/b60cb946.png"/>
+<em>Screenshot of <span class="caps">UK</span> Climate Risk Indicators interface. <a href="https://uk-cri.org/">Source</a>.</em></p>
+<p>Another request that came in was for a series of maps based on data from the <a href="https://uk-cri.org/"><span class="caps">UK</span> Climate Risk Indicators</a> website. I’ll continue working on this next week but for now I spent some time preparing the data — downloading the relevant data from the website and converting from GeoJSON to GeoPackage so that when I do come to use it it will be quicker to work with.</p>
+    <section>
+
+      <p>
+          Category: <a href="https://www.parallels.lat/category/2024.html">2024</a>
+      </p>
+        <p>
+          Tags:
+            <a href="https://www.parallels.lat/tag/weeknotes.html">weeknotes</a>
+        </p>
+    </section>
+  </article>
+        </div>
+      </header></main>
+      <footer>
+
+      </footer>
+  </body>
+</html>

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+
+<html lang="en">
+  <head>
+        <title>Parallels - Converting our EPS logo archive to SVG and PNG</title>
+      <meta charset="utf-8"/>
+      <meta content="Pelican" name="generator"/>
+      <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+        <meta content="Mostly maps." name="description">
+        <link href="https://www.parallels.lat/custom-theme/css/simple.css" rel="stylesheet" type="text/css"/>
+        <link href="https://www.parallels.lat/feeds/all.atom.xml" rel="alternate" title="Parallels Full Atom Feed" type="application/atom+xml"/>
+        <link href="https://www.parallels.lat/feeds/2024.atom.xml" rel="alternate" title="Parallels Categories Atom Feed" type="application/atom+xml"/>
+
+
+
+
+    <meta content="python" name="tags"/>
+    <meta content="graphics" name="tags"/>
+    <meta content="file-conversion" name="tags"/>
+
+  </meta></head>
+
+  <body>
+    <main>
+      <header>
+          <nav>
+            <a href="https://www.parallels.lat/">Home</a>
+            <a href="/feeds/all.atom.xml">RSS</a>
+        
+      </nav>
+        <div>
+  <article>
+    <header>
+      <h2>
+        <a href="https://www.parallels.lat/2024/converting-our-eps-logo-archive-to-svg-and-png.html" rel="bookmark" title="Permalink to Converting our EPS logo archive to SVG and PNG">Converting our <span class="caps">EPS</span> logo archive to <span class="caps">SVG</span> and <span class="caps">PNG</span></a></h2>
+      
+            <p>Published: <time datetime="2024-03-06T00:00:00+00:00">
+        06 March 2024
+      </time></p>
+    </header>
+    <p><span class="caps">IFRC</span> maintains <a href="https://github.com/IFRCGo/logos">a GitHub repo</a> with the official 
+logos for ever Red Cross National Society. A good chunk of them were in the <span class="caps">EPS</span> 
+(Encapsulated PostScript) format, which is hard to use in non-Adobe software. </p>
+<p>Given that we often need to use national society logos on maps, it’s helpful to 
+have copies in <span class="caps">PNG</span>/<span class="caps">JPEG</span> or <span class="caps">SVG</span>. I toyed around with the idea of writing a Python 
+script to process all the <span class="caps">EPS</span> files but it turned out they needed a human eye 
+involved in the processing, since some of the <span class="caps">EPS</span> files were corrupt, had errors 
+or were out of date. </p>
+<p>I took advantage of having access to Adobe Creative Cloud with Adobe Acrobat Pro 
+to convert the <span class="caps">EPS</span> files - the standard free version of Acrobat doesn’t allow 
+you to convert <span class="caps">EPS</span> files. (And as I gave up my Creative Cloud subscription, I 
+can’t use this workflow any more.)</p>
+<p>My basic workflow for converting the <span class="caps">EPS</span> files to more usable formats was: </p>
+<ol>
+<li>Open the <span class="caps">EPS</span> file in Adobe Acrobat Pro </li>
+<li>Adobe asks if you’d like to convert the file - confirm</li>
+<li>Save the converted <span class="caps">EPS</span> file as a <span class="caps">PDF</span></li>
+<li>Open the <span class="caps">PDF</span> file in Inkscape</li>
+<li>Save as <span class="caps">SVG</span></li>
+<li>Save as <span class="caps">PNG</span> (remember to set the background to white rather than transparent
+if that’s important for the image)</li>
+</ol>
+<p>This ended up as my <a href="https://github.com/IFRCGo/logos/pull/14">first GitHub pull request</a> 
+(I had to ask someone to show me how to do it) - updating 447 files in the repo. </p>
+<p><img alt="IFRC logo edits" src="../assets/images/2d02de32.png"/>
+<em>Screenshot of some of the updated logos</em></p>
+<p>Some issues I found in the repo along the way: </p>
+<ul>
+<li>Not all national societies have a website, so it can be hard to tell which is 
+the current/official logo when there were several options</li>
+<li>Some national societies appear to use different versions of their logos at 
+the same time (e.g. an older version might still be used alongside a newer one).</li>
+<li>Some of the <span class="caps">EPS</span> files had corrupted text where there should be Arabic script. 
+Luckily, most of these also had an uncorrupted version as well.</li>
+</ul>
+    <section>
+
+      <p>
+          Category: <a href="https://www.parallels.lat/category/2024.html">2024</a>
+      </p>
+        <p>
+          Tags:
+            <a href="https://www.parallels.lat/tag/python.html">python</a>
+            <a href="https://www.parallels.lat/tag/graphics.html">graphics</a>
+            <a href="https://www.parallels.lat/tag/file-conversion.html">file-conversion</a>
+        </p>
+    </section>
+  </article>
+        </div>
+      </header></main>
+      <footer>
+
+      </footer>
+  </body>
+</html>

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+
+<html lang="en">
+  <head>
+        <title>Parallels - 2024 ▸ 09 ▸ Weeknote</title>
+      <meta charset="utf-8"/>
+      <meta content="Pelican" name="generator"/>
+      <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+        <meta content="Mostly maps." name="description">
+        <link href="https://www.parallels.lat/custom-theme/css/simple.css" rel="stylesheet" type="text/css"/>
+        <link href="https://www.parallels.lat/feeds/all.atom.xml" rel="alternate" title="Parallels Full Atom Feed" type="application/atom+xml"/>
+        <link href="https://www.parallels.lat/feeds/2024.atom.xml" rel="alternate" title="Parallels Categories Atom Feed" type="application/atom+xml"/>
+
+
+
+
+    <meta content="weeknotes" name="tags"/>
+
+  </meta></head>
+
+  <body>
+    <main>
+      <header>
+          <nav>
+            <a href="https://www.parallels.lat/">Home</a>
+            <a href="/feeds/all.atom.xml">RSS</a>
+        
+      </nav>
+        <div>
+  <article>
+    <header>
+      <h2>
+        <a href="https://www.parallels.lat/2024/2024-09-weeknote.html" rel="bookmark" title="Permalink to 2024 ▸ 09 ▸ Weeknote">2024 ▸ 09 ▸ Weeknote</a></h2>
+      
+            <p>Published: <time datetime="2024-03-05T00:00:00+00:00">
+        05 March 2024
+      </time></p>
+    </header>
+    <p>Fairly quiet week this week.</p>
+<h2>Postcode area boundaries from open data</h2>
+<p><img alt="postcode areas" src="https://www.parallels.lat/2024/5d3f8c8c.png"/>
+<em>Postcode areas generated from open data</em></p>
+<p>I did some testing on a way to create postcode area boundaries from open data. A lot of postcode data has been opened up in recent years, but the area covered by a postcode is still a paid product — only the locations of the central points are open data.</p>
+<p>I came across a site which had details on how to approximate the paid dataset using open data and used some downtime this week to give it a try. Processing all the postcodes in the <span class="caps">UK</span> crashed my laptop so I tried again with just Cardiff (<span class="caps">CF</span>) postcodes, and got promising results — full write-up to come another time. Now that I know this is possible, it’s going back on the backburner until we have a more concrete use case for it.</p>
+<h2>Postcode data errors report</h2>
+<p>Prompted by a colleague who’d seen a presentation about errors in postcode data, I went back to one of our data processing tasks to get a breakdown of the different reasons we can’t match some records to a valid postcode.</p>
+<p>Running some checks against the data, 2% of records had invalid postcodes, which was much lower than I was expecting (and is unlikely to affect <a href="https://medium.com/digital-and-innovation-at-british-red-cross/automating-geodata-processing-and-sharing-at-brc-eadb4af8c569">the end product</a>, which is a heatmap of where our Independent Living service has been working in the last 12 months). Most of these just had no data (i.e. the postcode field was blank), and the next biggest group had comments saying things like “No address”, “Unknown”, “No fixed abode” or “N/A”.</p>
+<p>Some postcodes were too long or too short, and others were the right length but had typos. A small number had extra spaces that if stripped out might match to a valid postcode — this was a useful discovery for improving the data processing. The script already removes any extra spaces at the start and end of the postcode value, but now I’ll remove all internal spaces too to bump up the match rate slightly.</p>
+<h2>Usability improvements to datasets</h2>
+<p>Some of our experimental weather alert datasets are moving into production in a PowerBI dashboard another team is working on, so I spent some time this week making updates to smooth off some rough edges. This included things like updating field lengths so that more description text can be displayed (which is <a href="https://support.esri.com/en-us/knowledge-base/how-to-increase-the-character-length-of-a-text-field-in-000030606">a bit fiddly</a> in ArcGIS Online) and changing timestamp formats from <a href="https://en.wikipedia.org/wiki/Unix_time">Unix time</a> to human-readable date and time.</p>
+<h2>Ad hoc support to colleagues</h2>
+<p>I provided some ad hoc support to colleagues who got in touch with queries about running attribute joins in ArcGIS Online and fixing an error in an R script that generates a monthly report. My R is a little rusty but I tracked the error down to a change in how the dates are formatted in the source <span class="caps">CSV</span> file and shared a fix for reformatting the dates.</p>
+    <section>
+
+      <p>
+          Category: <a href="https://www.parallels.lat/category/2024.html">2024</a>
+      </p>
+        <p>
+          Tags:
+            <a href="https://www.parallels.lat/tag/weeknotes.html">weeknotes</a>
+        </p>
+    </section>
+  </article>
+        </div>
+      </header></main>
+      <footer>
+
+      </footer>
+  </body>
+</html>

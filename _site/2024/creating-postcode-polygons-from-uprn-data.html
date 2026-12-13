@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+
+<html lang="en">
+  <head>
+        <title>Parallels - Creating postcode polygons from UPRN data</title>
+      <meta charset="utf-8"/>
+      <meta content="Pelican" name="generator"/>
+      <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+        <meta content="Mostly maps." name="description">
+        <link href="https://www.parallels.lat/custom-theme/css/simple.css" rel="stylesheet" type="text/css"/>
+        <link href="https://www.parallels.lat/feeds/all.atom.xml" rel="alternate" title="Parallels Full Atom Feed" type="application/atom+xml"/>
+        <link href="https://www.parallels.lat/feeds/2024.atom.xml" rel="alternate" title="Parallels Categories Atom Feed" type="application/atom+xml"/>
+
+
+
+
+    <meta content="postcodes" name="tags"/>
+    <meta content="python" name="tags"/>
+
+  </meta></head>
+
+  <body>
+    <main>
+      <header>
+          <nav>
+            <a href="https://www.parallels.lat/">Home</a>
+            <a href="/feeds/all.atom.xml">RSS</a>
+        
+      </nav>
+        <div>
+  <article>
+    <header>
+      <h2>
+        <a href="https://www.parallels.lat/2024/creating-postcode-polygons-from-uprn-data.html" rel="bookmark" title="Permalink to Creating postcode polygons from UPRN data">Creating postcode polygons from <span class="caps">UPRN</span> data</a></h2>
+      
+            <p>Published: <time datetime="2024-03-04T00:00:00+00:00">
+        04 March 2024
+      </time></p>
+    </header>
+    <h2>Open <span class="caps">UK</span> Postcode data</h2>
+<p>In recent years a lot more <span class="caps">UK</span> postcode data has been made free to access. Ordnance Survey gives free access to postcode centroids (<a href="https://www.ordnancesurvey.co.uk/products/code-point-open#technical">Code Point Open</a>) and the postcode of every address in the  <span class="caps">UK</span> (<a href="https://www.ordnancesurvey.co.uk/products/os-open-uprn#technical">Open <span class="caps">UPRN</span></a> - Unique Property Reference Number). </p>
+<p><img alt="Open UPRN. Source: Ordnance Survey" src="../assets/images/78680806.jpeg"/>
+<em>Open <span class="caps">UPRN</span>. Source: Ordnance Survey</em></p>
+<p>Postcode area boundaries - the area covered by each full postcode - are still paywalled though, under <a href="https://www.ordnancesurvey.co.uk/products/code-point-polygons">Code-Point with Polygons</a>. </p>
+<p><img alt="Code-Point with Polygons. Source: Ordnance Survey" src="../assets/images/8c3eae42.jpeg"/>
+<em>Code-Point with Polygons. Source: Ordnance Survey</em></p>
+<h2>Alternative ways to make postcode area boundaries</h2>
+<p>I found a post from <a href="https://longair.net/blog/2021/08/23/open-data-gb-postcode-unit-boundaries/">Mark Longair</a> that outlines a way to make an approximation of the Ordnancy Survey boundary dataset using only open license postcode data. </p>
+<p>His method is: 
+1. Load <span class="caps">UPRN</span> data
+2. Create voronoi polygons from the addresses
+3. Merge/dissolve the voronoi polygons using the postcode field </p>
+<p>I tried testing this workflow in <span class="caps">QGIS</span> but it quickly crashed, so I tried making the dataset smaller by just using addresses in Wales, and then just in Cardiff - but <span class="caps">QGIS</span> would still hang. </p>
+<p>After leaving it on hold for a few weeks, I came back to it this week to try to get something working in Python. </p>
+<h2>Python workflow for generating postcode area polygons</h2>
+<h3>Load <span class="caps">UPRN</span> data</h3>
+<p>Loading the <span class="caps">UPRN</span> data is straightforward with GeoPandas. Before doing any more processing, I filtered the data down to just <span class="caps">CF</span> postcodes for quicker testing. The file I used for this proof of concept (<code>nsul_small_cf.csv</code>) is the <span class="caps">UPRN</span> data set from the <span class="caps">ONS</span> filtered to just <span class="caps">CF</span> postcodes and with all columns except the postcode and coordinates dropped. (<span class="caps">NSUL</span> = National Statistics <span class="caps">UPRN</span> Lookup.)</p>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">geopandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">gpd</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">scipy</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">shapely</span>
+
+<span class="n">gdf</span> <span class="o">=</span> <span class="n">gpd</span><span class="o">.</span><span class="n">read_file</span><span class="p">(</span><span class="s1">'./data/nsul_small_cf.csv'</span><span class="p">)</span>
+
+<span class="n">gdf</span> <span class="o">=</span> <span class="n">gdf</span><span class="o">.</span><span class="n">set_geometry</span><span class="p">(</span><span class="n">gpd</span><span class="o">.</span><span class="n">points_from_xy</span><span class="p">(</span><span class="n">gdf</span><span class="o">.</span><span class="n">GRIDGB1E</span><span class="p">,</span> <span class="n">gdf</span><span class="o">.</span><span class="n">GRIDGB1N</span><span class="p">))</span><span class="o">.</span><span class="n">set_crs</span><span class="p">(</span><span class="n">epsg</span><span class="o">=</span><span class="mi">27700</span><span class="p">)</span>
+</code></pre></div>
+
+<p>Voronoi polygons aren’t implemented in GeoPandas but after some saerching I came across two options: 
+<a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.spatial.Voronoi.html"><code>scipy.spatial.Voronoi</code></a> and <a href="https://shapely.readthedocs.io/en/stable/reference/shapely.voronoi_polygons.html"><code>shapely.voronoi_polygons</code></a>. I tested both of these workflows with the Cardiff subset of addresses and both produced the same result in a couple of minutes. I find the shapely one slightly more concise, but have shared the code I used for both below. </p>
+<h3>Voronoi polygons with <code>scipy.spatial.Voronoi</code></h3>
+<p>I copied and pasted this from <a href="http://michaelmann.i234.me/Welcome.html">Michael Mann</a>‘s <a href="https://pygis.io/docs/e_interpolation.html#thiessen-polygons-voronoi-diagrams">spatial interpolation page</a> and it worked fine. </p>
+<div class="highlight"><pre><span></span><code><span class="err">#</span><span class="w"> </span><span class="k">Create</span><span class="w"> </span><span class="n">voronoi</span><span class="w"> </span><span class="n">polygons</span><span class="w"> </span>
+<span class="n">voronoi_polys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">scipy</span><span class="p">.</span><span class="n">spatial</span><span class="p">.</span><span class="n">Voronoi</span><span class="p">(</span><span class="n">list</span><span class="p">(</span><span class="n">zip</span><span class="p">(</span><span class="n">gdf</span><span class="p">.</span><span class="n">geometry</span><span class="p">.</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">gdf</span><span class="p">.</span><span class="n">geometry</span><span class="p">.</span><span class="n">y</span><span class="p">)))</span>
+
+<span class="err">#</span><span class="w"> </span><span class="k">Create</span><span class="w"> </span><span class="n">empty</span><span class="w"> </span><span class="n">list</span><span class="w"> </span><span class="k">to</span><span class="w"> </span><span class="k">hold</span><span class="w"> </span><span class="n">Voronoi</span><span class="w"> </span><span class="n">polygons</span>
+<span class="n">voronoi_polys_list</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="err">[]</span>
+
+<span class="err">#</span><span class="w"> </span><span class="k">Create</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="n">polygon</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="k">each</span><span class="w"> </span><span class="n">region</span>
+<span class="err">#</span><span class="w"> </span><span class="s1">'regions'</span><span class="w"> </span><span class="n">attribute</span><span class="w"> </span><span class="n">provides</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="n">list</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="n">indices</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="n">the</span><span class="w"> </span><span class="n">vertices</span><span class="w"> </span><span class="p">(</span><span class="ow">in</span><span class="w"> </span><span class="n">the</span><span class="w"> </span><span class="s1">'vertices'</span><span class="w"> </span><span class="n">attribute</span><span class="p">)</span><span class="w"> </span><span class="n">that</span><span class="w"> </span><span class="n">make</span><span class="w"> </span><span class="n">up</span><span class="w"> </span><span class="n">the</span><span class="w"> </span><span class="n">region</span>
+<span class="err">#</span><span class="w"> </span><span class="nl">Source</span><span class="p">:</span><span class="w"> </span><span class="nl">https</span><span class="p">:</span><span class="o">//</span><span class="n">docs</span><span class="p">.</span><span class="n">scipy</span><span class="p">.</span><span class="n">org</span><span class="o">/</span><span class="n">doc</span><span class="o">/</span><span class="n">scipy</span><span class="o">/</span><span class="n">reference</span><span class="o">/</span><span class="n">generated</span><span class="o">/</span><span class="n">scipy</span><span class="p">.</span><span class="n">spatial</span><span class="p">.</span><span class="n">Voronoi</span><span class="p">.</span><span class="n">html</span>
+<span class="k">for</span><span class="w"> </span><span class="n">region</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">voronoi_polys</span><span class="p">.</span><span class="nl">regions</span><span class="p">:</span>
+
+<span class="w">    </span><span class="err">#</span><span class="w"> </span><span class="k">Ignore</span><span class="w"> </span><span class="n">region</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="o">-</span><span class="mi">1</span><span class="w"> </span><span class="k">is</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">the</span><span class="w"> </span><span class="n">list</span><span class="w"> </span><span class="p">(</span><span class="n">based</span><span class="w"> </span><span class="k">on</span><span class="w"> </span><span class="n">documentation</span><span class="p">)</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="o">-</span><span class="mi">1</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="nl">region</span><span class="p">:</span>
+<span class="w">        </span><span class="err">#</span><span class="w"> </span><span class="k">Return</span><span class="w"> </span><span class="k">to</span><span class="w"> </span><span class="k">top</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="n">loop</span>
+<span class="w">        </span><span class="k">continue</span>
+<span class="w">    </span><span class="err">#</span><span class="w"> </span><span class="n">Otherwise</span><span class="p">,</span><span class="w"> </span><span class="n">pass</span>
+<span class="w">    </span><span class="k">else</span><span class="err">:</span>
+<span class="w">        </span><span class="n">pass</span>
+<span class="w">    </span><span class="err">#</span><span class="w"> </span><span class="k">Check</span><span class="w"> </span><span class="n">that</span><span class="w"> </span><span class="n">region</span><span class="w"> </span><span class="n">list</span><span class="w"> </span><span class="n">has</span><span class="w"> </span><span class="k">values</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">it</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="nf">len</span><span class="p">(</span><span class="n">region</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="err">:</span>
+<span class="w">        </span><span class="err">#</span><span class="w"> </span><span class="k">Create</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="n">polygon</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="k">using</span><span class="w"> </span><span class="n">the</span><span class="w"> </span><span class="n">region</span><span class="w"> </span><span class="n">list</span><span class="w"> </span><span class="k">to</span><span class="w"> </span><span class="k">call</span><span class="w"> </span><span class="n">the</span><span class="w"> </span><span class="n">correct</span><span class="w"> </span><span class="n">elements</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">the</span><span class="w"> </span><span class="s1">'vertices'</span><span class="w"> </span><span class="n">attribute</span>
+<span class="w">        </span><span class="n">tp_poly_region</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">shapely</span><span class="p">.</span><span class="n">Polygon</span><span class="p">(</span><span class="n">list</span><span class="p">(</span><span class="n">voronoi_polys</span><span class="p">.</span><span class="n">vertices</span><span class="o">[</span><span class="n">region</span><span class="o">]</span><span class="p">))</span>
+<span class="w">        </span><span class="err">#</span><span class="w"> </span><span class="n">Append</span><span class="w"> </span><span class="n">polygon</span><span class="w"> </span><span class="k">to</span><span class="w"> </span><span class="n">list</span>
+<span class="w">        </span><span class="n">voronoi_polys_list</span><span class="p">.</span><span class="n">append</span><span class="p">(</span><span class="n">tp_poly_region</span><span class="p">)</span>
+<span class="w">    </span><span class="err">#</span><span class="w"> </span><span class="k">If</span><span class="w"> </span><span class="k">no</span><span class="w"> </span><span class="k">values</span><span class="p">,</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">to</span><span class="w"> </span><span class="k">top</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="n">loop</span>
+<span class="w">    </span><span class="k">else</span><span class="err">:</span>
+<span class="w">        </span><span class="k">continue</span>
+
+<span class="err">#</span><span class="w"> </span><span class="k">Create</span><span class="w"> </span><span class="n">GeoDataFrame</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">list</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="n">polygon</span><span class="w"> </span><span class="n">regions</span>
+<span class="n">tp_polys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gpd</span><span class="p">.</span><span class="n">GeoDataFrame</span><span class="p">(</span><span class="n">voronoi_polys_list</span><span class="p">,</span><span class="w"> </span><span class="n">columns</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">[</span><span class="n">'geometry'</span><span class="o">]</span><span class="p">,</span><span class="w"> </span><span class="n">crs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">27700</span><span class="p">)</span>
+</code></pre></div>
+
+<h3>Voronoi polygons with <code>shapely.voronoi_polygons</code></h3>
+<p>I found the documentation a bit lacking for this, but got it working through some trial and error. </p>
+<div class="highlight"><pre><span></span><code><span class="err">#</span><span class="w"> </span><span class="n">Shapely</span><span class="p">.</span><span class="n">voronoi_polygons</span><span class="w"> </span><span class="n">takes</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="n">MultiPoint</span><span class="w"> </span><span class="n">geometry</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="k">input</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="k">create</span><span class="w"> </span><span class="n">one</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">the</span><span class="w"> </span><span class="n">gdf</span>
+<span class="n">mp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">shapely</span><span class="p">.</span><span class="n">MultiPoint</span><span class="p">(</span><span class="n">gdf</span><span class="p">.</span><span class="n">geometry</span><span class="p">)</span>
+
+<span class="err">#</span><span class="w"> </span><span class="n">Run</span><span class="w"> </span><span class="n">the</span><span class="w"> </span><span class="n">voronoi_polygons</span><span class="w"> </span><span class="n">tool</span>
+<span class="n">shapely_voronoi_polygons</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">shapely</span><span class="p">.</span><span class="n">voronoi_polygons</span><span class="p">(</span><span class="n">mp</span><span class="p">)</span>
+
+<span class="err">#</span><span class="w"> </span><span class="n">voronoi_polygons</span><span class="w"> </span><span class="k">returns</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="n">Shapely</span><span class="w"> </span><span class="n">Polygon</span><span class="w"> </span><span class="k">data</span><span class="w"> </span><span class="n">type</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nf">convert</span><span class="w"> </span><span class="n">this</span><span class="w"> </span><span class="n">back</span><span class="w"> </span><span class="k">to</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="n">geodataframe</span><span class="w"> </span>
+<span class="err">#</span><span class="w"> </span><span class="nl">https</span><span class="p">:</span><span class="o">//</span><span class="n">gis</span><span class="p">.</span><span class="n">stackexchange</span><span class="p">.</span><span class="n">com</span><span class="o">/</span><span class="n">questions</span><span class="o">/</span><span class="mi">395315</span><span class="o">/</span><span class="n">shapely</span><span class="o">-</span><span class="n">coordinate</span><span class="o">-</span><span class="k">sequence</span><span class="o">-</span><span class="k">to</span><span class="o">-</span><span class="n">geodataframe</span>
+<span class="n">gdf_shapely_voronois</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gpd</span><span class="p">.</span><span class="n">GeoDataFrame</span><span class="p">(</span><span class="k">index</span><span class="o">=[</span><span class="n">0</span><span class="o">]</span><span class="p">,</span><span class="w"> </span><span class="n">geometry</span><span class="o">=[</span><span class="n">shapely_voronoi_polygons</span><span class="o">]</span><span class="p">)</span>
+
+<span class="err">#</span><span class="w"> </span><span class="n">Above</span><span class="w"> </span><span class="n">step</span><span class="w"> </span><span class="k">returns</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="n">single</span><span class="o">-</span><span class="k">value</span><span class="w"> </span><span class="n">dataframe</span><span class="w"> </span><span class="n">containing</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="n">GeometryCollection</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="k">to</span><span class="w"> </span><span class="k">get</span><span class="w"> </span><span class="n">this</span><span class="w"> </span><span class="k">into</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="n">normal</span><span class="w"> </span><span class="n">dataframe</span><span class="w"> </span><span class="nf">format</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">exploded</span><span class="w"> </span><span class="n">the</span><span class="w"> </span><span class="n">geometry</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="k">then</span><span class="w"> </span><span class="n">reset</span><span class="w"> </span><span class="n">the</span><span class="w"> </span><span class="k">index</span><span class="p">.</span><span class="w"> </span><span class="n">This</span><span class="w"> </span><span class="k">returns</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="n">GeoDataFrame</span><span class="w"> </span><span class="k">with</span><span class="w"> </span><span class="n">one</span><span class="w"> </span><span class="n">polygon</span><span class="w"> </span><span class="n">per</span><span class="w"> </span><span class="k">row</span><span class="p">.</span><span class="w"> </span>
+<span class="err">#</span><span class="w"> </span><span class="n">Explode</span><span class="w"> </span><span class="n">the</span><span class="w"> </span><span class="n">geometry</span><span class="w"> </span><span class="k">column</span>
+<span class="n">gdf_shapely_voronois</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gdf_shapely_voronois</span><span class="p">.</span><span class="n">geometry</span><span class="p">.</span><span class="n">explode</span><span class="p">()</span>
+
+<span class="err">#</span><span class="w"> </span><span class="n">Reset</span><span class="w"> </span><span class="n">the</span><span class="w"> </span><span class="k">index</span>
+<span class="n">gdf_shapely_voronois</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gpd</span><span class="p">.</span><span class="n">GeoDataFrame</span><span class="p">(</span><span class="n">gdf_shapely_voronois</span><span class="p">).</span><span class="n">reset_index</span><span class="p">().</span><span class="k">drop</span><span class="p">(</span><span class="n">columns</span><span class="o">=[</span><span class="n">'level_0', 'level_1'</span><span class="o">]</span><span class="p">)</span>
+
+<span class="err">#</span><span class="w"> </span><span class="k">Set</span><span class="w"> </span><span class="n">the</span><span class="w"> </span><span class="n">CRS</span><span class="w"> </span><span class="k">to</span><span class="w"> </span><span class="n">British</span><span class="w"> </span><span class="k">National</span><span class="w"> </span><span class="n">Grid</span><span class="w"> </span><span class="p">(</span><span class="k">to</span><span class="w"> </span><span class="k">match</span><span class="w"> </span><span class="k">input</span><span class="w"> </span><span class="k">data</span><span class="p">)</span>
+<span class="n">gdf_shapely_voronois</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gdf_shapely_voronois</span><span class="p">.</span><span class="n">set_crs</span><span class="p">(</span><span class="n">epsg</span><span class="o">=</span><span class="mi">27700</span><span class="p">)</span>
+</code></pre></div>
+
+<h3>Add postcode values to voronoi polygons</h3>
+<p>The voronoi polygons that are created don’t take the attributes of the points they came from, which means they don’t inherit the postcode of the point they’re generated from. I added the attributes back with a spatial join. (I’ll continue using the data from the Shapely workflow but from here the steps are identical for both options)</p>
+<div class="highlight"><pre><span></span><code>gdf_voronoi_sjoin = gpd.sjoin(gdf_shapely_voronois, gdf)
+</code></pre></div>
+
+<h3>Dissolve voronoi polygons on postcode field</h3>
+<p>There is now a polygon for each address, which is more detail than we need for the postcode area boundaries - I used geopandas’ dissolve method to merge the address polygons on the postcode field, which returns a polygon that covers all the addresses that have the same postcode. </p>
+<div class="highlight"><pre><span></span><code>gdf_postcode_areas_dissolved = gdf_voronoi_sjoin.dissolve(by='PCDS')
+
+<span class="gh">#</span> Dissolve transfers the attributes of the first feature by default - tidy up by removing columns that aren't needed 
+gdf_postcode_areas_dissolved = gdf_postcode_areas_dissolved.drop(columns=['index_right', 'UPRN', 'GRIDGB1E', 'GRIDGB1N'])
+</code></pre></div>
+
+<h3>Export to <span class="caps">GPKG</span></h3>
+<p>Finally, export the results to Geopackage so they can be loaded in <span class="caps">QGIS</span>. </p>
+<div class="highlight"><pre><span></span><code>gdf_postcode_areas_dissolved.to_file("./cf_voronoi_shapely.gpkg", layer='cf_voronoi_shapely_dissolved', overwrite=True)
+</code></pre></div>
+
+<h3>Results</h3>
+<p>Here’s what this looks like loaded into <span class="caps">QGIS</span> and added on top of OpenStreetMap. </p>
+<p><img alt="Postcode area polygons for part of Cardiff" src="../assets/images/74918205.png"/>
+<em>Postcode area polygons for part of Cardiff</em></p>
+<p>The output needs a bit of extra work to be useful - e.g. clipping the polygons to a boundary layer. And Mark’s original post lists various caveats to do with what actually goes into the <span class="caps">UPRN</span> dataset. However, this is still a good result for getting something useable from free data sources. </p>
+<p>I’ve not gone any further than processing the <span class="caps">CF</span> postcodes so far - trying the whole country would still crash my laptop. At some point I’ll polish off the rough edges from this workflow and extend it to the whole <span class="caps">UK</span> on a more powerful machine. </p>
+<h1>Links</h1>
+<ul>
+<li><a href="https://www.ordnancesurvey.co.uk/products/os-open-uprn#technical">Ordnance Survey: Open <span class="caps">UPRN</span> data</a></li>
+<li><a href="https://longair.net/blog/2021/08/23/open-data-gb-postcode-unit-boundaries/">Mark Longair: Open Data <span class="caps">GB</span> postcode unit boundaries</a></li>
+<li><a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.spatial.Voronoi.html">scipy.spatial.Voronoi</a></li>
+<li><a href="https://shapely.readthedocs.io/en/stable/reference/shapely.voronoi_polygons.html">shapely.voronoi_polygons</a></li>
+<li><a href="https://pygis.io/docs/e_interpolation.html#thiessen-polygons-voronoi-diagrams">PyGIS: Thiessen Polygons (Voronoi Diagrams)</a></li>
+</ul>
+    <section>
+
+      <p>
+          Category: <a href="https://www.parallels.lat/category/2024.html">2024</a>
+      </p>
+        <p>
+          Tags:
+            <a href="https://www.parallels.lat/tag/postcodes.html">postcodes</a>
+            <a href="https://www.parallels.lat/tag/python.html">python</a>
+        </p>
+    </section>
+  </article>
+        </div>
+      </header></main>
+      <footer>
+
+      </footer>
+  </body>
+</html>
