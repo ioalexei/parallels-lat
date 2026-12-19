@@ -5,13 +5,14 @@ SITESUBTITLE = "Mostly maps."
 
 # Theme
 THEME = "custom-theme"
-STYLESHEET_URL = "/theme/static/css/simple.css"
 THEME_STATIC_DIR = "custom-theme"
 
 PATH = "content"
 ARTICLE_PATHS = ['blog']
 ARTICLE_SAVE_AS = '{date:%Y}/{slug}.html'
 ARTICLE_URL = '{date:%Y}/{slug}.html'
+
+OUTPUT_PATH = "_site/"
 
 
 TIMEZONE = 'Europe/London'
