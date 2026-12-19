@@ -1,4 +1,29 @@
 /* Global variables. */
+
+:root {
+  --alluv: #F6F2F6;
+  --ink: #191012;
+  --blue: #4468A0;
+  --tint: #95A8C6;
+  --green: #AAC881;
+  --rose: #BC9786;
+  --volc: #98502A;
+  --slate: #4A4343;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --alluv: #151A24;
+    --ink: #F6F2F6;
+    --blue: #9DB8E6;
+    --tint: #2A3A57;
+    --green: #34472A;
+    --rose: #5B4339;
+    --volc: #E0966B;
+    --slate: #B9B0B3;
+  }
+}
+
 :root {
   /* Set sans-serif & mono fonts */
   --sans-font: -apple-system, BlinkMacSystemFont, "Avenir Next", Avenir,
@@ -10,17 +35,17 @@
   --border-width: 1px;
 
   /* Default (light) theme */
-  --bg: #fff;
+  --bg:var(--alluv);
   --accent-bg: #f5f7ff;
-  --text: #212121;
-  --text-light: #585858;
-  --border: #898EA4;
-  --accent: #0d47a1;
-  --accent-hover: #1266e2;
+  --text:var(--ink);
+  --text-light:var(--slate);
+  --border:var(--blue);
+  --accent:var(--tint);
+  --accent-hover:var(--blue);
   --accent-text: var(--bg);
-  --code: #d81b60;
-  --preformatted: #444;
-  --marked: #ffdd33;
+  --code:var(--volc);
+  --preformatted: var(--ink);
+  --marked: var(--rose);
   --disabled: #efefef;
 }
 

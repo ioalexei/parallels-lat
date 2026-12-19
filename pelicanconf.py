@@ -5,7 +5,7 @@ SITESUBTITLE = "Mostly maps."
 
 # Theme
 THEME = "custom-theme"
-STYLESHEET_URL = "/theme/static/css/simple.css"
+STYLESHEET_URL = "/custom-theme/static/css/simple-chart.css"
 THEME_STATIC_DIR = "custom-theme"
 
 PATH = "content"
